@@ -122,7 +122,8 @@ enum SoloWorkMonth {
             initialStart: SoloFormat.clock(kind == .worked ? start : (terms?.startMinute ?? 9 * 60)),
             initialEnd: SoloFormat.clock(kind == .worked ? end : (terms?.endMinute ?? 18 * 60)),
             initialBreakMinutes: kind == .worked ? rest : (terms?.breakMinutes ?? 0),
-            initialReason: day?.reason ?? "", preview: nil, isSolo: true)
+            initialReason: day?.reason ?? "", preview: nil, isSolo: true,
+            lockedNotice: employee.isPayrollClosed(on: dayKey) ? DayFixState.closedMonthNotice : nil)
     }
 
     /// 20f 「인정 근무 · 예정보다」 — 기기 안 계산(DEC-029). 가산 여부 문구는 계산 모듈이 정하므로 넣지 않는다

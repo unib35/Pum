@@ -134,6 +134,7 @@ final class SwiftDataWorkDayRepository: WorkDayRepository {
 
     @discardableResult
     func save(_ edit: WorkDayEdit, for employee: Employee, on dayKey: Int, at date: Date) throws -> WorkDay {
+        guard !employee.isPayrollClosed(on: dayKey) else { throw WorkDayRepositoryError.closedMonth }
         let target: WorkDay
         if let existing = try day(of: employee, on: dayKey) {
             target = existing
@@ -161,6 +162,7 @@ final class SwiftDataWorkDayRepository: WorkDayRepository {
 
     @discardableResult
     func fillScheduled(for employee: Employee, year: Int, month: Int) throws -> Int {
+        guard employee.workplace?.isPayrollClosed(year: year, month: month) != true else { return 0 }
         let existing = Set(try days(of: employee, year: year, month: month).map(\.dayKey))
         let terms = employee.termsInCreationOrder.map {
             WorkScheduleFiller.Terms(effectiveFromDayKey: $0.effectiveFromDayKey, workWeekdays: $0.workWeekdays,
@@ -182,6 +184,7 @@ final class SwiftDataWorkDayRepository: WorkDayRepository {
     }
 
     func delete(_ day: WorkDay) throws {
+        guard day.employee?.isPayrollClosed(on: day.dayKey) != true else { throw WorkDayRepositoryError.closedMonth }
         context.delete(day)
         try context.save()
     }

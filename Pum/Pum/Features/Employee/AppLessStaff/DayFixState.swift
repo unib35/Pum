@@ -85,6 +85,11 @@ nonisolated struct DayFixState: Equatable, Sendable {
     /// 서버 미리보기 — 현재 입력과 같은 입력에 대한 것일 때만 보인다
     let preview: DayFixPreview?
     var isSolo = false
+    /// 있으면 고칠 수 없는 날 — 입력 · 저장을 끄고 이 문장을 보인다
+    var lockedNotice: String? = nil
+
+    var isLocked: Bool { lockedNotice != nil }
+    static let closedMonthNotice = "마감한 달이라 고칠 수 없어요"
 
     var initialDraft: DayFixDraft {
         DayFixDraft(kind: initialKind,

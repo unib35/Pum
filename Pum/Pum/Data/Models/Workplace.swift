@@ -29,6 +29,10 @@ final class Workplace {
     @Relationship(deleteRule: .cascade, inverse: \PayrollMonth.workplace)
     var payrollMonths: [PayrollMonth]? = []
 
+    func isPayrollClosed(year: Int, month: Int) -> Bool {
+        (payrollMonths ?? []).contains { $0.year == year && $0.month == month && $0.isClosed }
+    }
+
     var deduction: Deduction {
         get { Deduction(rawValue: deductionRaw) ?? .none }
         set { deductionRaw = newValue.rawValue }

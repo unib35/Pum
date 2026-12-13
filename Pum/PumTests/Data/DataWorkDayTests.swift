@@ -175,8 +175,10 @@ struct DataPayrollRepositoryTests {
         try store.payroll.close(october, at: .now)
         try store.payroll.savePayslip(draft, for: employee, in: october, at: .now)
 
-        // 확정 뒤 근무를 고치고 이름도 바꾼다.
-        try store.workDays.markAbsent(employee, on: 20261006, reason: "정정", at: .now)
+        // 확정 뒤 근무는 고칠 수 없고(#498), 이름을 바꿔도 명세서는 그대로다.
+        #expect(throws: WorkDayRepositoryError.closedMonth) {
+            try store.workDays.markAbsent(employee, on: 20261006, reason: "정정", at: .now)
+        }
         try store.employees.update(employee) { $0.name = "김민지(바뀜)" }
 
         let slip = try #require(try store.payroll.payslips(in: october).first)

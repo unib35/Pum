@@ -45,6 +45,12 @@ struct WorkDayEdit: Equatable {
     var reason: String = ""
 }
 
+/// 근무 기록 저장 규칙 위반
+enum WorkDayRepositoryError: Error, Equatable {
+    /// 근무 마감한 달의 기록은 바꾸지 않는다(REQ-070, 정정은 다음 업데이트)
+    case closedMonth
+}
+
 protocol WorkDayRepository {
     /// 직원의 그 달 근무(날짜 순).
     func days(of employee: Employee, year: Int, month: Int) throws -> [WorkDay]
@@ -57,7 +63,7 @@ protocol WorkDayRepository {
     /// 결근으로 표시(시간은 0).
     @discardableResult
     func markAbsent(_ employee: Employee, on dayKey: Int, reason: String, at date: Date) throws -> WorkDay
-    /// 근로조건대로 예정 근무를 아직 없는 날만 만든다. 만든 건수를 돌려준다.
+    /// 근로조건대로 예정 근무를 아직 없는 날만 만든다. 만든 건수를 돌려준다. 마감한 달은 0.
     @discardableResult
     func fillScheduled(for employee: Employee, year: Int, month: Int) throws -> Int
     func delete(_ day: WorkDay) throws

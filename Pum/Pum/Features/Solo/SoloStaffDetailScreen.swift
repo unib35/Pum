@@ -107,6 +107,6 @@ extension DayFixState {
     func with(preview: DayFixPreview?) -> DayFixState {
         DayFixState(dayID: dayID, dateTitle: dateTitle, plannedText: plannedText, initialKind: initialKind,
                     initialStart: initialStart, initialEnd: initialEnd, initialBreakMinutes: initialBreakMinutes,
-                    initialReason: initialReason, preview: preview, isSolo: isSolo)
+                    initialReason: initialReason, preview: preview, isSolo: isSolo, lockedNotice: lockedNotice)
     }
 }

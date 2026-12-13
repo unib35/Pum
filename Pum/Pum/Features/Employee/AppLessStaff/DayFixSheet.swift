@@ -22,7 +22,7 @@ struct DayFixSheet: View {
     @FocusState private var reasonFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var locked: Bool { isSaving || isSaved }
+    private var locked: Bool { isSaving || isSaved || state.isLocked }
 
     var body: some View {
         VStack(alignment: .leading, spacing: PumTokens.Space.s14) { // 원문 블록 사이 14
@@ -35,6 +35,11 @@ struct DayFixSheet: View {
             VStack(alignment: .leading, spacing: PumTokens.Space.s6) { // 원문 라벨~칸 6
                 label(DayFixState.reasonTitle)
                 reasonField
+            }
+            if let notice = state.lockedNotice {
+                Text(notice)
+                    .pumText(.footnote).foregroundStyle(PumColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             buttons
             if !state.isSolo { // MVP: 초대가 없어 안내 숨김(DEC-033)
@@ -157,7 +162,8 @@ struct DayFixSheet: View {
             }
         } label: {
             fieldBox(ring: .hairline) {
-                Text(DayFixState.breakText(draft.breakMinutes)).pumText(.body, weight: .regular).foregroundStyle(PumColor.textPrimary)
+                Text(DayFixState.breakText(draft.breakMinutes)).pumText(.body, weight: .regular)
+                    .foregroundStyle(locked ? PumColor.textDisabled : PumColor.textPrimary) // 메뉴는 꺼져도 흐려지지 않는다
             }
         }
         .accessibilityElement(children: .ignore)
@@ -237,6 +243,7 @@ struct DayFixSheet: View {
         let cancel = PumButton(title: DayFixState.cancelTitle, kind: .outlineLight, action: onCancel)
             .disabled(isSaving) // 처리 중에는 닫지 않게 — 모양 변화는 저장 버튼만
         let save = PumButton(title: DayFixState.saveTitle, isLoading: isSaving, loadingTitle: DayFixState.savingTitle, action: onSave)
+            .disabled(state.isLocked) // 닫기는 그대로
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(spacing: PumTokens.Space.s8) { save; cancel }
