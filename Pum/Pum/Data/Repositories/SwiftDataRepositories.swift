@@ -162,7 +162,7 @@ final class SwiftDataWorkDayRepository: WorkDayRepository {
     @discardableResult
     func fillScheduled(for employee: Employee, year: Int, month: Int) throws -> Int {
         let existing = Set(try days(of: employee, year: year, month: month).map(\.dayKey))
-        let terms = (employee.terms ?? []).map {
+        let terms = employee.termsInCreationOrder.map {
             WorkScheduleFiller.Terms(effectiveFromDayKey: $0.effectiveFromDayKey, workWeekdays: $0.workWeekdays,
                                      startMinute: $0.startMinute, endMinute: $0.endMinute,
                                      breakMinutes: $0.breakMinutes)

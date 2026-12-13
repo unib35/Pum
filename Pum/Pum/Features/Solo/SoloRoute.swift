@@ -11,6 +11,8 @@ enum SoloRoute: Hashable {
     case registerBasic
     case registerTerms
     case registerContract
+    /// 19a — `opensSheet`면 19b 시트를 연 채로
+    case wageYearTransition(opensSheet: Bool = false)
     case payroll
     case workClosing
     case payslip(String)
@@ -25,6 +27,7 @@ enum SoloRoute: Hashable {
         case .registerBasic: "solo-20b"
         case .registerTerms: "solo-20c"
         case .registerContract: "solo-20d"
+        case .wageYearTransition(let opensSheet): opensSheet ? "solo-19b" : "solo-19a"
         case .payroll: "solo-1u"
         case .workClosing: "solo-20g"
         case .payslip: "solo-1m"
@@ -41,6 +44,7 @@ enum SoloRoute: Hashable {
         case .registerBasic: "직원 등록 · 기본 정보"
         case .registerTerms: "직원 등록 · 근로조건"
         case .registerContract: "직원 등록 · 근로계약서"
+        case .wageYearTransition: "연도 전환"
         case .payroll: "급여"
         case .workClosing: "근무 마감"
         case .payslip: "급여명세서"
@@ -58,6 +62,7 @@ enum SoloRoute: Hashable {
         case .registerBasic: SoloRegisterBasicScreen(router: router)
         case .registerTerms: SoloRegisterTermsScreen(router: router)
         case .registerContract: SoloRegisterContractScreen(router: router)
+        case .wageYearTransition(let opensSheet): SoloWageTransitionScreen(router: router, opensSheet: opensSheet)
         case .payroll: SoloPayrollScreen(router: router)
         case .workClosing: SoloWorkClosingScreen(router: router)
         case .payslip(let id): SoloPayslipScreen(router: router, employeeID: id)

@@ -19,14 +19,25 @@ struct SoloStaffListScreen: View {
         }, onAdd: {
             flow.reset()
             router.navigate(.solo(.registerBasic))
+        }, notice: wageNotice, onNotice: {
+            router.navigate(.solo(.wageYearTransition()))
         })
+    }
+
+    private var workplaceEmployees: [Employee] {
+        employees.filter { $0.workplace?.persistentModelID == workplaces.first?.persistentModelID }
+    }
+
+    /// 새해 최저임금보다 적게 받는 직원이 있으면 목록 위에 알린다(DEC-035)
+    private var wageNotice: StaffListNotice? {
+        let year = SoloWageTransition.targetYear(today: SeoulDayKey.from(.now))
+        return SoloWageTransition.notice(SoloWageTransition.plan(workplaceEmployees, year: year))
     }
 
     private var roster: StaffRoster {
         let workplace = workplaces.first
         let today = SeoulDayKey.from(.now)
-        let members = employees
-            .filter { $0.workplace?.persistentModelID == workplace?.persistentModelID }
+        let members = workplaceEmployees
             .filter { $0.leaveDayKey.map { $0 >= today } ?? true }
             .map { Self.member($0, today: today) }
         return StaffRoster(

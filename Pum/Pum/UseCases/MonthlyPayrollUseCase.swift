@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// 직원 한 명의 그 달 계산.
 struct EmployeePayroll {
@@ -24,7 +25,9 @@ struct MonthlyPayrollUseCase {
     }
 
     /// `fill`이 false면 저장소를 바꾸지 않는다(화면 그리기 중 계산용).
-    func calculate(_ workplace: Workplace, year: Int, month: Int, fill shouldFill: Bool = true) throws -> [EmployeePayroll] {
+    /// `amounts`(직원 id → 시급 또는 월급)가 있으면 그 금액으로 계산한다(연도 전환 인건비 예상).
+    func calculate(_ workplace: Workplace, year: Int, month: Int, fill shouldFill: Bool = true,
+                   amounts: [String: Int] = [:]) throws -> [EmployeePayroll] {
         let period = PayrollPeriod(year: year, month: month)
         let first = Self.key(period.firstDay), last = Self.key(period.lastDay)
         return try employees.list(in: workplace, includeLeft: true)
@@ -36,7 +39,8 @@ struct MonthlyPayrollUseCase {
                 let input = PayrollInput(
                     workplace: PayrollWorkplace(isFiveOrMore: workplace.isFiveOrMore,
                                                 deduction: workplace.deduction == .business3_3 ? .business3_3 : .none),
-                    period: period, terms: Self.terms(terms), records: try records(employee, period: period))
+                    period: period, terms: Self.terms(terms, amount: amounts["\(employee.persistentModelID)"]),
+                    records: try records(employee, period: period))
                 return EmployeePayroll(employee: employee, result: PayrollCalculator.calculate(input), wageType: terms.wageType)
             }
     }
@@ -91,10 +95,11 @@ struct MonthlyPayrollUseCase {
                                  breakMinutes: day.breakMinutes, isHolidayWork: day.isHolidayWork)
     }
 
-    static func terms(_ terms: WorkTerms) -> PayrollWorkTerms {
+    static func terms(_ terms: WorkTerms, amount: Int? = nil) -> PayrollWorkTerms {
         let end = WorkDay.normalizedEnd(start: terms.startMinute, end: terms.endMinute)
+        let amount = amount ?? terms.amount
         return PayrollWorkTerms(
-            wage: terms.wageType == .monthly ? .monthly(terms.amount) : .hourly(terms.amount),
+            wage: terms.wageType == .monthly ? .monthly(amount) : .hourly(amount),
             scheduledWeekdays: Set(terms.workWeekdays.compactMap(PayrollWeekday.init(rawValue:))),
             dailyScheduledMinutes: max(end - terms.startMinute - terms.breakMinutes, 0))
     }

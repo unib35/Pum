@@ -109,3 +109,25 @@ struct RegisterEmployeeUseCaseTests {
         #expect(!member.showsStatus)
     }
 }
+
+/// #495 — 20c 금액 기본값은 입사일의 해 최저임금을 따른다
+@MainActor
+struct SoloRegisterFlowTests {
+    private let thisYear = SeoulDayKey.year(SeoulDayKey.from(.now))
+
+    @Test func 손대지_않은_금액은_입사일_해의_최저임금으로() {
+        let flow = SoloRegisterFlow()
+        #expect(flow.amount == MinimumWage.hourly(year: thisYear))
+        flow.hireDayKey = SeoulDayKey.make(year: thisYear + 1, month: 1, day: 2)
+        #expect(flow.amount == MinimumWage.hourly(year: thisYear + 1))
+        flow.hireDayKey = SeoulDayKey.make(year: thisYear - 1, month: 3, day: 1) // 지난 입사일은 올해 최저
+        #expect(flow.amount == MinimumWage.hourly(year: thisYear))
+    }
+
+    @Test func 고친_금액은_그대로() {
+        let flow = SoloRegisterFlow()
+        flow.amount = 12_000
+        flow.hireDayKey = SeoulDayKey.make(year: thisYear + 1, month: 1, day: 2)
+        #expect(flow.amount == 12_000)
+    }
+}

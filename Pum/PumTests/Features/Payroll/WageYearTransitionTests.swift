@@ -53,6 +53,33 @@ struct WageYearTransitionTests {
         #expect(sheet.wage("sejin", in: ["sejin": 11_000]) == 11_000)
     }
 
+    @Test func MVP는_계약서_대신_새_시급_저장() {
+        var mvp = s
+        mvp.isSolo = true
+        mvp.previousYearWord = "작년"
+        #expect(mvp.backTitle == "직원")
+        #expect(s.backTitle == "홈")
+        #expect(mvp.footerNotice == nil)
+        #expect(mvp.increaseLine == "작년 10,320원 · 380원 인상")
+        var mvpSheet = sheet
+        mvpSheet.isSolo = true
+        mvpSheet.costBasisMonth = 11
+        #expect(mvpSheet.sendTitle == "새 시급 저장")
+        #expect(mvpSheet.sendingTitle == "저장하는 중")
+        #expect(mvpSheet.costDetail == "11월 근무 기준 · 주휴 포함")
+        #expect(sheet.costDetail == "9월 근무 기준 · 주휴 포함")
+    }
+
+    @Test func 월급제는_최저시급_곱하기_209로_본다() {
+        let monthly = WageEmployee(id: "m", name: "한월급", colorIndex: 0, currentWage: 2_300_000, isMonthly: true)
+        #expect(s.currentLine(monthly) == "지금 월 2,300,000원")
+        #expect(s.marginBadge(monthly) == "63,700원 위") // 2,300,000 − 10,700 × 209
+        let monthlySheet = NewWageSheetState(minimumWage: 10_700, rows: [monthly], initialWages: ["m": 2_300_000],
+                                             monthlyCostDelta: 0, contractCount: 0)
+        #expect(monthlySheet.isRowBelowMinimum(monthly, in: ["m": 2_236_299]))
+        #expect(!monthlySheet.isRowBelowMinimum(monthly, in: ["m": 2_236_300]))
+    }
+
     @Test func 읽기_문구() {
         #expect(s.belowReadout(s.below[0]) == "최유나, 지금 10,320원, 미달")
         #expect(s.thinReadout(s.thin[0]) == "오세진, 지금 10,800원, 100원 위")

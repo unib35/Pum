@@ -47,8 +47,12 @@ final class Employee {
         dayKey >= hireDayKey && (leaveDayKey.map { dayKey <= $0 } ?? true)
     }
 
-    /// 그 날짜에 적용되는 근로조건(적용 시작일이 그 날짜 이전인 것 중 가장 늦은 것).
+    /// 그 날짜에 적용되는 근로조건(적용 시작일이 그 날짜 이전인 것 중 가장 늦은 것, 같으면 나중에 만든 것).
     func terms(on dayKey: Int) -> WorkTerms? {
-        WorkTermsPicker.pick(terms ?? [], on: dayKey) { $0.effectiveFromDayKey }
+        WorkTermsPicker.pick(termsInCreationOrder, on: dayKey) { $0.effectiveFromDayKey }
+    }
+
+    var termsInCreationOrder: [WorkTerms] {
+        (terms ?? []).sorted { $0.createdAt < $1.createdAt }
     }
 }

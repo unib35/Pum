@@ -11,7 +11,9 @@ final class SoloRegisterFlow {
 
     var name = ""
     var phone = ""
-    var hireDayKey = SeoulDayKey.from(.now)
+    var hireDayKey = SeoulDayKey.from(.now) {
+        didSet { followMinimumWage(from: oldValue) }
+    }
     var isMonthly = false
     var amount = MinimumWage.hourly(year: SeoulDayKey.year(SeoulDayKey.from(.now)))
     var weekdays: Set<Int> = [1, 2, 3, 4, 5]
@@ -28,6 +30,14 @@ final class SoloRegisterFlow {
         weekdays = fresh.weekdays
         hours = fresh.hours
         photos = []
+    }
+
+    /// 금액을 손대지 않았으면(그 해 최저 그대로) 바뀐 입사일의 해 최저임금으로 맞춘다(#495)
+    private func followMinimumWage(from oldHireDayKey: Int) {
+        let today = SeoulDayKey.from(.now)
+        let before = MinimumWage.hourly(year: MinimumWage.year(hireDayKey: oldHireDayKey, today: today))
+        guard !isMonthly, amount == before else { return }
+        amount = MinimumWage.hourly(year: MinimumWage.year(hireDayKey: hireDayKey, today: today))
     }
 
     var registration: EmployeeRegistration {
