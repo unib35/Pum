@@ -70,7 +70,7 @@ struct SoloStaffDetailScreen: View {
         case .worked:
             guard let start = input.start.flatMap(DayFixState.minutes), let end = input.end.flatMap(DayFixState.minutes)
             else { return false }
-            kind = .worked(start: start, end: end, breakMinutes: input.breakMinutes ?? 0)
+            kind = .worked(start: start, end: end, breakMinutes: input.breakMinutes ?? 0, isHolidayWork: input.isHolidayWork)
         case .absent: kind = .absent
         case .dayOff: kind = .dayOff
         }
@@ -105,8 +105,8 @@ private struct SoloContractPhotos: View {
 
 extension DayFixState {
     func with(preview: DayFixPreview?) -> DayFixState {
-        DayFixState(dayID: dayID, dateTitle: dateTitle, plannedText: plannedText, initialKind: initialKind,
-                    initialStart: initialStart, initialEnd: initialEnd, initialBreakMinutes: initialBreakMinutes,
-                    initialReason: initialReason, preview: preview, isSolo: isSolo, lockedNotice: lockedNotice)
+        var copy = self
+        copy.preview = preview
+        return copy
     }
 }

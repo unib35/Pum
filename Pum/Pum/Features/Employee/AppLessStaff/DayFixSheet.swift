@@ -124,6 +124,21 @@ struct DayFixSheet: View {
                 label(DayFixState.breakTitle)
                 breakMenu
             }
+            if state.showsHoliday(draft) { holidayRow }
+        }
+    }
+
+    /// MVP 「휴일 근무」 켜기 줄(DEC-037) — 칸 모양은 휴게 칸과 같다
+    private var holidayRow: some View {
+        fieldBox(ring: .hairline) {
+            Toggle(isOn: Binding(get: { draft.isHolidayWork }, set: { isOn in
+                onEdit()
+                draft.isHolidayWork = isOn
+            })) {
+                Text(DayFixState.holidayTitle).pumText(.body, weight: .regular)
+                    .foregroundStyle(locked ? PumColor.textDisabled : PumColor.textPrimary)
+            }
+            .tint(PumColor.accent)
         }
     }
 
