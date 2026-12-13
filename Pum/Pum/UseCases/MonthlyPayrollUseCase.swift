@@ -40,7 +40,7 @@ struct MonthlyPayrollUseCase {
                     workplace: PayrollWorkplace(isFiveOrMore: workplace.isFiveOrMore,
                                                 deduction: workplace.deduction == .business3_3 ? .business3_3 : .none),
                     period: period, terms: Self.terms(terms, amount: amounts["\(employee.persistentModelID)"]),
-                    records: try records(employee, period: period))
+                    records: try records(employee, period: period), employment: Self.employment(employee))
                 return EmployeePayroll(employee: employee, result: PayrollCalculator.calculate(input), wageType: terms.wageType)
             }
     }
@@ -88,7 +88,7 @@ struct MonthlyPayrollUseCase {
     }
 
     static func record(_ day: WorkDay) -> PayrollWorkRecord? {
-        let date = PayrollDate(SeoulDayKey.year(day.dayKey), SeoulDayKey.month(day.dayKey), SeoulDayKey.day(day.dayKey))
+        let date = Self.date(day.dayKey)
         if day.status == .absent { return .absent(date) }
         if day.startMinute == 0 && day.endMinute == 0 { return nil }
         return PayrollWorkRecord(date: date, startMinute: day.startMinute, endMinute: day.endMinute,
@@ -102,6 +102,14 @@ struct MonthlyPayrollUseCase {
             wage: terms.wageType == .monthly ? .monthly(amount) : .hourly(amount),
             scheduledWeekdays: Set(terms.workWeekdays.compactMap(PayrollWeekday.init(rawValue:))),
             dailyScheduledMinutes: max(end - terms.startMinute - terms.breakMinutes, 0))
+    }
+
+    static func employment(_ employee: Employee) -> PayrollEmployment {
+        PayrollEmployment(hire: date(employee.hireDayKey), leave: employee.leaveDayKey.map { date($0) })
+    }
+
+    static func date(_ key: Int) -> PayrollDate {
+        PayrollDate(SeoulDayKey.year(key), SeoulDayKey.month(key), SeoulDayKey.day(key))
     }
 
     static func key(_ date: PayrollDate) -> Int { SeoulDayKey.make(year: date.year, month: date.month, day: date.day) }

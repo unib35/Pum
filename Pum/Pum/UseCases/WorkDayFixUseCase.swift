@@ -4,14 +4,17 @@ import Foundation
 /// - 근무함: 근로조건 근무일이면 「고침」, 아니면 「추가 근무」
 /// - 결근: 결근(시간 0)
 /// - 쉬는 날: 근무 없음(고침 · 0–0). 기록을 지우면 자동 채움이 다시 만들기 때문에 남겨 둔다
+/// - 입사 전 · 퇴사 뒤 날짜는 고치지 않는다
 struct WorkDayFixUseCase {
     enum Kind: Equatable { case worked(start: Int, end: Int, breakMinutes: Int), absent, dayOff }
+    enum Failure: Error, Equatable { case outsideEmployment }
 
     let workDays: WorkDayRepository
     var now: () -> Date = { .now }
 
     @discardableResult
     func execute(_ kind: Kind, reason: String, for employee: Employee, on dayKey: Int) throws -> WorkDay {
+        guard employee.isEmployed(on: dayKey) else { throw Failure.outsideEmployment }
         switch kind {
         case .worked(let start, let end, let breakMinutes):
             let planned = Self.isPlannedDay(employee, dayKey)

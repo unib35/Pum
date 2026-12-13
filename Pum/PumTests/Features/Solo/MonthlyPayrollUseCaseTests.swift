@@ -43,6 +43,15 @@ struct MonthlyPayrollUseCaseTests {
         #expect(try useCase(store).calculate(workplace, year: 2026, month: 9).isEmpty)
     }
 
+    /// 외부 검토 재현: 10/31(토) 입사, 월–금 8시간 → 10월에 입사 전 4주 주휴수당 330,240원이 붙던 일
+    @Test func 입사_전_주는_주휴수당이_없다() throws {
+        let store = try DataTestStore()
+        let (workplace, _) = try store.makeEmployee(hireDayKey: 20261031)
+        let pay = try #require(try useCase(store).calculate(workplace, year: 2026, month: 10).first)
+        #expect(pay.result.weeklyHolidayPay == 0)
+        #expect(pay.result.grossPay == 0)
+    }
+
     @Test func 마감하면_명세서를_저장하고_닫는다() throws {
         let store = try DataTestStore()
         let (workplace, _) = try store.makeEmployee()

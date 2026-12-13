@@ -90,6 +90,19 @@ nonisolated struct PayrollWorkRecord: Equatable, Sendable {
     }
 }
 
+/// 재직 기간(입사일 ~ 퇴사일, 둘 다 포함). 퇴사일이 없으면 재직 중.
+nonisolated struct PayrollEmployment: Equatable, Sendable {
+    var hire: PayrollDate
+    var leave: PayrollDate?
+
+    init(hire: PayrollDate, leave: PayrollDate? = nil) {
+        self.hire = hire
+        self.leave = leave
+    }
+
+    func contains(_ date: PayrollDate) -> Bool { date >= hire && (leave.map { date <= $0 } ?? true) }
+}
+
 /// 계산 입력 전체.
 nonisolated struct PayrollInput: Equatable, Sendable {
     var workplace: PayrollWorkplace
@@ -97,11 +110,17 @@ nonisolated struct PayrollInput: Equatable, Sendable {
     var terms: PayrollWorkTerms
     /// 기간 안 기록은 지급 대상. 기간 밖(앞뒤 달에 걸친 주의) 기록은 주 40시간 · 주휴 판단에만 쓰고 지급하지 않는다.
     var records: [PayrollWorkRecord]
+    /// 있으면 재직 기간 밖의 기록 · 소정근로일은 보지 않는다. 없으면 기간 제한 없음.
+    var employment: PayrollEmployment?
 
-    init(workplace: PayrollWorkplace, period: PayrollPeriod, terms: PayrollWorkTerms, records: [PayrollWorkRecord]) {
+    init(workplace: PayrollWorkplace, period: PayrollPeriod, terms: PayrollWorkTerms, records: [PayrollWorkRecord],
+         employment: PayrollEmployment? = nil) {
         self.workplace = workplace
         self.period = period
         self.terms = terms
         self.records = records
+        self.employment = employment
     }
+
+    func isEmployed(on date: PayrollDate) -> Bool { employment?.contains(date) ?? true }
 }

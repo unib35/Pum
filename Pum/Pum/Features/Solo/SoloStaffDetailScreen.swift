@@ -28,7 +28,10 @@ struct SoloStaffDetailScreen: View {
                 onEditDay: { id in
                     if let key = SoloWorkMonth.dayKey(id) { sheet = SoloWorkMonth.sheetState(employee, dayKey: key) }
                 },
-                onFixOtherDay: { pickingOtherDay = true },
+                onFixOtherDay: {
+                    otherDayKey = SoloWorkMonth.clampedDay(otherDayKey, for: employee)
+                    pickingOtherDay = true
+                },
                 onContract: { if !(employee.contractPhotos ?? []).isEmpty { showingPhotos = true } },
                 onInputsChanged: { input in
                     guard let current = sheet else { return }
@@ -44,7 +47,8 @@ struct SoloStaffDetailScreen: View {
                 fillShownMonth(employee)
                 if let focusDayKey { requestedDayID = SoloWorkMonth.dayID(focusDayKey) }
             }
-            .soloDaySheet(isPresented: $pickingOtherDay, title: AppLessStaffState.fixOtherTitle, dayKey: $otherDayKey)
+            .soloDaySheet(isPresented: $pickingOtherDay, title: AppLessStaffState.fixOtherTitle, dayKey: $otherDayKey,
+                          in: SoloWorkMonth.selectableDays(employee))
             .onChange(of: pickingOtherDay) { _, open in
                 if !open { requestedDayID = SoloWorkMonth.dayID(otherDayKey) }
             }

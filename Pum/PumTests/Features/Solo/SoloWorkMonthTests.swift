@@ -81,4 +81,32 @@ struct SoloWorkMonthTests {
         let absent = DayFixInput(dayID: "2026-10-07", kind: .absent, start: nil, end: nil, breakMinutes: nil, reason: "")
         #expect(SoloWorkMonth.preview(absent, employee: employee) == nil)
     }
+
+    @Test func 재직_기간_밖은_고칠_수_없다() throws {
+        let store = try DataTestStore()
+        let (_, employee) = try store.makeEmployee(hireDayKey: 20261031)
+        employee.leaveDayKey = 20261120
+        let useCase = WorkDayFixUseCase(workDays: store.workDays)
+
+        #expect(throws: WorkDayFixUseCase.Failure.outsideEmployment) {
+            try useCase.execute(.worked(start: 540, end: 1080, breakMinutes: 60), reason: "", for: employee, on: 20261001)
+        }
+        #expect(throws: WorkDayFixUseCase.Failure.outsideEmployment) {
+            try useCase.execute(.absent, reason: "", for: employee, on: 20261121)
+        }
+        #expect(try store.workDays.day(of: employee, on: 20261001) == nil)
+        #expect(try store.workDays.day(of: employee, on: 20261121) == nil)
+        #expect(try useCase.execute(.absent, reason: "", for: employee, on: 20261120).status == .absent)
+    }
+
+    @Test func 다른_날_고르기는_재직_기간_안에서만() throws {
+        let store = try DataTestStore()
+        let (_, employee) = try store.makeEmployee(hireDayKey: 20261031)
+        #expect(SoloWorkMonth.selectableDays(employee).lowerBound == 20261031)
+        #expect(SoloWorkMonth.clampedDay(20261001, for: employee) == 20261031)
+        #expect(SoloWorkMonth.clampedDay(20261115, for: employee) == 20261115)
+        employee.leaveDayKey = 20261120
+        #expect(SoloWorkMonth.selectableDays(employee) == 20261031...20261120)
+        #expect(SoloWorkMonth.clampedDay(20261213, for: employee) == 20261120)
+    }
 }

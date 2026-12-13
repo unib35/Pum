@@ -173,9 +173,11 @@ struct SoloRegisterContractScreen: View {
 // MARK: - 날짜 고르기(디자인 없음 — 시스템 달력)
 
 extension View {
-    func soloDaySheet(isPresented: Binding<Bool>, title: String, dayKey: Binding<Int>) -> some View {
+    /// `days`가 있으면 그 안의 날만 고를 수 있다.
+    func soloDaySheet(isPresented: Binding<Bool>, title: String, dayKey: Binding<Int>,
+                      in days: ClosedRange<Int>? = nil) -> some View {
         pumBottomSheet(isPresented: isPresented) {
-            SoloDaySheet(title: title, dayKey: dayKey) { isPresented.wrappedValue = false }
+            SoloDaySheet(title: title, dayKey: dayKey, days: days) { isPresented.wrappedValue = false }
         }
     }
 }
@@ -183,15 +185,27 @@ extension View {
 private struct SoloDaySheet: View {
     let title: String
     @Binding var dayKey: Int
+    let days: ClosedRange<Int>?
     let onDone: () -> Void
+
+    private var selection: Binding<Date> {
+        Binding(get: { SeoulDayKey.date(dayKey) ?? .now }, set: { dayKey = SeoulDayKey.from($0) })
+    }
+
+    private var dates: ClosedRange<Date> {
+        guard let days else { return .distantPast ... .distantFuture }
+        let first = SeoulDayKey.date(days.lowerBound) ?? .distantPast
+        let lastDay = SeoulDayKey.date(days.upperBound)
+        let last = lastDay.flatMap { SeoulDayKey.calendar.date(byAdding: .day, value: 1, to: $0) }
+            .map { $0.addingTimeInterval(-1) } ?? .distantFuture
+        return first ... max(first, last)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: PumTokens.Space.s12) {
             Text(title).pumText(.headline).foregroundStyle(PumColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            DatePicker(title, selection: Binding(
-                get: { SeoulDayKey.date(dayKey) ?? .now },
-                set: { dayKey = SeoulDayKey.from($0) }), displayedComponents: .date)
+            DatePicker(title, selection: selection, in: dates, displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .environment(\.timeZone, SeoulDayKey.timeZone)
                 .environment(\.locale, Locale(identifier: "ko_KR"))

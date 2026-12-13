@@ -63,6 +63,19 @@ enum SoloWorkMonth {
                               status: day.status == .scheduled ? .asPlanned : .edited)
     }
 
+    /// 다른 날 고치기에서 고를 수 있는 날 = 재직 기간
+    static func selectableDays(_ employee: Employee) -> ClosedRange<Int> {
+        let last = employee.leaveDayKey ?? lastSelectableDay
+        return employee.hireDayKey...max(employee.hireDayKey, last)
+    }
+
+    static func clampedDay(_ dayKey: Int, for employee: Employee) -> Int {
+        let days = selectableDays(employee)
+        return min(max(dayKey, days.lowerBound), days.upperBound)
+    }
+
+    private static let lastSelectableDay = 9999_12_31
+
     /// 근무 요일이 아닌 날은 예정 0분
     static func plannedTerms(_ employee: Employee, _ dayKey: Int) -> WorkTerms? {
         WorkDayFixUseCase.isPlannedDay(employee, dayKey) ? employee.terms(on: dayKey) : nil
