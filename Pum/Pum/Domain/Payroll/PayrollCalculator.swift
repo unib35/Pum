@@ -21,7 +21,11 @@ nonisolated enum PayrollCalculator {
         let weekMondays = period.overlappingWeekMondays
         let rangeStart = weekMondays.first ?? period.firstDay
         let rangeEnd = (weekMondays.last ?? period.lastDay).adding(days: 6)
-        let records = input.records.filter { $0.date >= rangeStart && $0.date <= rangeEnd }
+        let inRange = input.records.filter { $0.date >= rangeStart && $0.date <= rangeEnd }
+        let records = inRange.filter { input.isEmployed(on: $0.date) }
+        let unemployedWorkDays = Set(inRange.filter {
+            !input.isEmployed(on: $0.date) && period.contains($0.date) && $0.workedMinutes > 0
+        }.map(\.date)).count
         let periodRecords = records.filter { period.contains($0.date) && !$0.isAbsent }
 
         // 날짜별 근무시간(휴일 근무는 연장 계산에서 따로 본다)
@@ -87,8 +91,11 @@ nonisolated enum PayrollCalculator {
             add(.basePay, "기본급 월급 \(PayrollText.won(basePay))")
             add(.note, "월급제 결근 공제 없음(MVP)")
         }
+        if unemployedWorkDays > 0 {
+            add(.note, "재직 기간 밖 근무 \(unemployedWorkDays)일 — 계산에서 뺌")
+        }
 
-        // 주휴수당(시급제만). 그 주의 일요일이 이 달에 있는 주만 이 달에 지급한다.
+        // 주휴수당(시급제만). 그 주의 일요일(퇴사한 주는 퇴사일)이 이 달에 있는 주만 이 달에 지급한다.
         var weeklyHolidayPay = 0
         var weeklyHolidayWeeks = 0
         switch terms.wage {
@@ -100,25 +107,39 @@ nonisolated enum PayrollCalculator {
                 add(.note, "주 소정근로 \(PayrollText.duration(weekly)) — 15시간 미만이라 주휴수당 없음")
             } else {
                 var cappedSum = 0
+                var hasPartialWeek = false
                 for monday in weekMondays {
                     let sunday = monday.adding(days: 6)
                     let weekLabel = "\(monday.koreanLabel)–\(sunday.koreanLabel) 주"
-                    guard period.contains(sunday) else {
+                    let scheduledDays = (0..<7).map { monday.adding(days: $0) }.filter {
+                        terms.scheduledWeekdays.contains($0.weekday) && input.isEmployed(on: $0)
+                    }
+                    guard !scheduledDays.isEmpty else {
+                        add(.note, "\(weekLabel): 재직 기간 밖 — 주휴수당 없음")
+                        continue
+                    }
+                    // 퇴사한 주는 퇴사일이 속한 달에 준다(다음 달에는 계산 대상이 아니다).
+                    let weekEnd = input.employment?.leave.map { min($0, sunday) } ?? sunday
+                    guard period.contains(weekEnd) else {
                         add(.note, "\(weekLabel): 주의 마지막 날이 다음 달이라 주휴수당은 다음 달에 지급")
                         continue
                     }
-                    let absences = (0..<7).map { monday.adding(days: $0) }.filter {
-                        terms.scheduledWeekdays.contains($0.weekday) && absentDates.contains($0)
-                    }
-                    if let first = absences.first {
+                    if let first = scheduledDays.first(where: absentDates.contains) {
                         add(.note, "\(weekLabel): 결근(\(first.koreanLabel)) — 주휴수당 없음")
                         continue
                     }
+                    let employedScheduled = scheduledDays.count * max(0, terms.dailyScheduledMinutes)
+                    if employedScheduled < weekly {
+                        hasPartialWeek = true
+                        add(.note, "\(weekLabel): 재직 기간 안 소정근로 \(PayrollText.duration(employedScheduled))만 계산")
+                    }
                     weeklyHolidayWeeks += 1
-                    cappedSum += min(weekly, weeklyLimitMinutes)
+                    cappedSum += min(employedScheduled, weeklyLimitMinutes)
                 }
                 weeklyHolidayPay = PayrollRounding.won(rate * cappedSum, over: 300)
-                if weeklyHolidayWeeks > 0 {
+                if weeklyHolidayWeeks > 0 && hasPartialWeek {
+                    add(.weeklyHolidayPay, "주휴수당 \(weeklyHolidayWeeks)주 · 재직 기간 안 주 소정근로 합 \(PayrollText.duration(cappedSum)) ÷ 40 × 8 × \(PayrollText.won(rate)) = \(PayrollText.won(weeklyHolidayPay))")
+                } else if weeklyHolidayWeeks > 0 {
                     let capNote = weekly > weeklyLimitMinutes ? "(최대 8시간)" : ""
                     add(.weeklyHolidayPay, "주휴수당 \(weeklyHolidayWeeks)주 × 주 소정근로 \(PayrollText.duration(min(weekly, weeklyLimitMinutes))) ÷ 40 × 8\(capNote) × \(PayrollText.won(rate)) = \(PayrollText.won(weeklyHolidayPay))")
                 }
