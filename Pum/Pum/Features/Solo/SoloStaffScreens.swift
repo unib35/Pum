@@ -54,6 +54,7 @@ struct SoloStaffListScreen: View {
             startHour: 0, endHour: 0, note: employee.memo.isEmpty ? nil : employee.memo,
             healthCertDaysLeft: nil, healthCertWarning: false, hourlyWage: terms?.amount, showsCallButton: false,
             hoursTextOverride: terms.map { SoloFormat.hours(start: $0.startMinute, end: $0.endMinute) },
+            spokenHoursOverride: terms.map { SoloFormat.spokenHours(start: $0.startMinute, end: $0.endMinute) },
             wageUnit: terms?.wageType == .monthly ? "원/월" : "원/h",
             showsStatus: false)
     }

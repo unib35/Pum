@@ -107,6 +107,18 @@ struct RegisterEmployeeUseCaseTests {
         #expect(member.wageText == "10,320")
         #expect(member.wageUnit == "원/h")
         #expect(!member.showsStatus)
+        #expect(member.accessibilityText == "김민지, 월–금 오전 9시부터 오후 6시, 시급 10,320원")
+    }
+
+    @Test func 목록_행은_분과_자정_넘김까지_읽는다() throws {
+        let store = try DataTestStore()
+        let (_, employee) = try store.makeEmployee()
+        try store.employees.addTerms(WorkTerms(effectiveFromDayKey: 20261001, wageType: .hourly, amount: 10_320,
+                                               workWeekdays: [5, 6], startMinute: 1290, endMinute: 1560,
+                                               breakMinutes: 30), to: employee)
+        let member = SoloStaffListScreen.member(employee, today: 20261019)
+        #expect(member.scheduleText == "금·토 21:30–02")
+        #expect(member.accessibilityText == "김민지, 금·토 오후 9시 30분부터 오전 2시, 시급 10,320원")
     }
 }
 

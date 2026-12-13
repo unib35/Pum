@@ -23,6 +23,12 @@ enum SoloFormat {
     /// 「17–22」
     static func hours(start: Int, end: Int) -> String { "\(hourMark(start))\u{2013}\(hourMark(end))" }
 
+    /// VoiceOver — 570, 1560 → 「오전 9시 30분부터 오전 2시」(다음 날로 넘어간 끝도 그날 시각으로)
+    static func spokenHours(start: Int, end: Int) -> String {
+        let spoken = { (minute: Int) in PumTimeWheelMath.spokenText(((minute % 1440) + 1440) % 1440) }
+        return "\(spoken(start))부터 \(spoken(end))"
+    }
+
     /// 1020 → 「17:00」
     static func clock(_ minute: Int) -> String {
         let m = ((minute % 1440) + 1440) % 1440

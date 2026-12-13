@@ -46,6 +46,8 @@ nonisolated struct StaffMember: Equatable, Sendable, Identifiable {
     let showsCallButton: Bool
     /// MVP: 분까지 있는 시간(「09:30–18」)과 월급 단위(「원/월」), 계약 상태 숨김
     var hoursTextOverride: String? = nil
+    /// MVP: VoiceOver로 읽는 시각(「오전 9시 30분부터 오후 6시」)
+    var spokenHoursOverride: String? = nil
     var wageUnit = "원/h"
     var showsStatus = true
 
@@ -71,7 +73,7 @@ nonisolated struct StaffMember: Equatable, Sendable, Identifiable {
     var accessibilityText: String {
         if isInvited { return "\(name), \(status.title), 조건 미설정" }
         var parts = [name]
-        if let daysText { parts.append("\(daysText) \(startHour)시부터 \(endHour)시") }
+        if let daysText { parts.append("\(daysText) \(spokenHoursOverride ?? "\(startHour)시부터 \(endHour)시")") }
         if let note { parts.append(note) }
         if let healthCertText { parts.append(healthCertWarning ? "\(healthCertText), 확인 필요" : healthCertText) } // 주황 경고를 말로도
         if let wageText { parts.append(wageUnit == "원/월" ? "월급 \(wageText)원" : "시급 \(wageText)원") }
