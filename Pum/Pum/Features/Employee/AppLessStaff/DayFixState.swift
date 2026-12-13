@@ -23,6 +23,8 @@ nonisolated struct DayFixDraft: Equatable, Sendable {
     var endMinutes: Int
     var breakMinutes: Int
     var reason: String
+    /// 휴일 근무(MVP 5인 이상 사업장, DEC-037)
+    var isHolidayWork = false
 }
 
 /// 서버로 보낼 값 · 미리보기를 요청할 값
@@ -35,9 +37,13 @@ nonisolated struct DayFixInput: Equatable, Sendable {
     /// 휴게(분) — 근무함이 아니면 nil
     let breakMinutes: Int?
     let reason: String
+    var isHolidayWork = false
 
     /// 인정 시간 · 가산에 영향을 주는 값만. 사유는 계산과 무관하므로 빼서, 사유를 쓰는 동안 미리보기가 사라지지 않게 한다.
-    var calcKey: DayFixInput { DayFixInput(dayID: dayID, kind: kind, start: start, end: end, breakMinutes: breakMinutes, reason: "") }
+    var calcKey: DayFixInput {
+        DayFixInput(dayID: dayID, kind: kind, start: start, end: end, breakMinutes: breakMinutes, reason: "",
+                    isHolidayWork: isHolidayWork)
+    }
 }
 
 /// 서버(엔진)가 입력에 대해 돌려준 미리보기 — `input`은 어떤 입력에 대한 값인지
@@ -83,19 +89,25 @@ nonisolated struct DayFixState: Equatable, Sendable {
     let initialBreakMinutes: Int
     let initialReason: String
     /// 서버 미리보기 — 현재 입력과 같은 입력에 대한 것일 때만 보인다
-    let preview: DayFixPreview?
+    var preview: DayFixPreview?
     var isSolo = false
     /// 있으면 고칠 수 없는 날 — 입력 · 저장을 끄고 이 문장을 보인다
     var lockedNotice: String? = nil
 
     var isLocked: Bool { lockedNotice != nil }
     static let closedMonthNotice = "마감한 달이라 고칠 수 없어요"
+    /// 「휴일 근무」 줄을 둘지(상시 5인 이상, DEC-037)와 저장된 값
+    var offersHolidayWork = false
+    var initialHolidayWork = false
+    static let holidayTitle = "휴일 근무"
+
+    func showsHoliday(_ draft: DayFixDraft) -> Bool { offersHolidayWork && draft.kind == .worked }
 
     var initialDraft: DayFixDraft {
         DayFixDraft(kind: initialKind,
                     startMinutes: Self.minutes(from: initialStart) ?? 0,
                     endMinutes: Self.minutes(from: initialEnd) ?? 0,
-                    breakMinutes: initialBreakMinutes, reason: initialReason)
+                    breakMinutes: initialBreakMinutes, reason: initialReason, isHolidayWork: initialHolidayWork)
     }
 
     /// 근무함일 때만 시간 · 휴게 행이 있다
@@ -107,7 +119,8 @@ nonisolated struct DayFixState: Equatable, Sendable {
                            start: worked ? Self.clock(draft.startMinutes) : nil,
                            end: worked ? Self.clock(draft.endMinutes) : nil,
                            breakMinutes: worked ? draft.breakMinutes : nil,
-                           reason: draft.reason.trimmingCharacters(in: .whitespacesAndNewlines))
+                           reason: draft.reason.trimmingCharacters(in: .whitespacesAndNewlines),
+                           isHolidayWork: showsHoliday(draft) && draft.isHolidayWork)
     }
 
     /// 미리보기가 현재 입력에 대한 것일 때만(다르면 숨김 — 10a와 같은 원칙)

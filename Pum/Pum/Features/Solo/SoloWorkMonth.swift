@@ -59,7 +59,7 @@ enum SoloWorkMonth {
         let delta = day.status == .scheduled ? 0 : worked - plannedMinutes(plannedTerms(employee, day.dayKey))
         return AppLessWorkDay(id: id, dateText: date, timeText: time, durationText: SoloFormat.duration(worked),
                               extraText: deltaText(delta), extraReadout: deltaReadout(delta),
-                              noteText: day.status == .extra ? "추가 근무" : nil,
+                              noteText: day.isHolidayWork ? DayFixState.holidayTitle : (day.status == .extra ? "추가 근무" : nil),
                               status: day.status == .scheduled ? .asPlanned : .edited)
     }
 
@@ -123,7 +123,8 @@ enum SoloWorkMonth {
             initialEnd: SoloFormat.clock(kind == .worked ? end : (terms?.endMinute ?? 18 * 60)),
             initialBreakMinutes: kind == .worked ? rest : (terms?.breakMinutes ?? 0),
             initialReason: day?.reason ?? "", preview: nil, isSolo: true,
-            lockedNotice: employee.isPayrollClosed(on: dayKey) ? DayFixState.closedMonthNotice : nil)
+            lockedNotice: employee.isPayrollClosed(on: dayKey) ? DayFixState.closedMonthNotice : nil,
+            offersHolidayWork: employee.workplace?.isFiveOrMore == true, initialHolidayWork: day?.isHolidayWork ?? false)
     }
 
     /// 20f 「인정 근무 · 예정보다」 — 기기 안 계산(DEC-029). 가산 여부 문구는 계산 모듈이 정하므로 넣지 않는다
