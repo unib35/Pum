@@ -1,5 +1,6 @@
 # CI — 실제로 있는 검사만 실행한다. 명령은 로컬과 같은 verify.sh를 쓴다.
 # 절차 · 비용 · 미설정 검사: docs/conventions/ci.md
+# 영역을 추가할 때: .claude/project.sh 에 verify_<영역> 을 만들고 아래에 job을 복사한다.
 name: CI
 
 on:
