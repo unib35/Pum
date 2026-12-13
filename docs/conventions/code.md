@@ -4,7 +4,7 @@
 
 ## 폴더 구조
 
-현재 iOS 프로젝트: `Pum/Pum.xcodeproj` · 번들 ID `kr.co.lee.Pum` · 최소 iOS 18(DEC-031) · iPhone · iPad · Swift 언어 모드 5.0 (Xcode 26.5, Swift 6.3 컴파일러). 최소 iOS는 DEC-031로 확정, 번들 ID는 미결정(생성 시 기본값).
+현재 iOS 프로젝트: `Pum/Pum.xcodeproj` · 번들 ID `kr.co.lee.Pum`(DEC-034) · 최소 iOS 18(DEC-031) · iPhone 전용(DEC-034) · Swift 언어 모드 5.0 (Xcode 26.5, Swift 6.3 컴파일러).
 
 ```
 apps/
@@ -45,6 +45,21 @@ docs/                 설계 · 요구사항 · 규칙
 - 모서리 · 연파랑은 DEC-005(토큰 값), Web 기준 화면은 DEC-006(1440×900).
 - 모션은 M0–M38만, 동작 줄이기(M22) 대체를 함께 구현한다. 햅틱은 M21 매핑만.
 - 글꼴은 Pretendard. 아이콘은 iOS = SF Symbols(F8), Android · Web은 미정.
+- 토큰 명령(`packages/design-tokens/`): `npm run build`(src/*.css → `dist/tokens.json` · `PumTokens.swift`), `npm run check`(생성물이 원본과 같은지), `npm test`. 토큰을 바꾸려면 Claude Design `tokens/*.css`를 `src/`에 그대로 복사하고 build.
+
+## 화면 공통 기준(iOS)
+
+| 항목 | 기준 |
+|---|---|
+| 테마 | 라이트만. 디자인에 다크 모드 값이 없어 `.preferredColorScheme(.light)`로 고정(다크 모드는 디자인 결정 필요) |
+| 글꼴 | Pretendard v1.3.9 정적 5종(Regular · Medium · SemiBold · Bold · ExtraBold)을 앱에 포함, 실행 시 등록. 라이선스 SIL OFL 1.1 (`Pum/Pum/Resources/Fonts/Pretendard-LICENSE.txt`) |
+| 글자 크기 | 디자인 11단계를 iOS 텍스트 스타일에 묶어 동적 글자 크기를 따른다. 숫자는 고정폭(F4) |
+| 터치 영역 | 최소 44pt(`--tap-min`) |
+| 동작 줄이기 | M22 — 이동 · 크기 변화 대신 페이드, 스켈레톤 깜빡임 정지, 누름 축소 없음 |
+| VoiceOver | 배지는 「상태: …」, 토스트는 안내 방송, 스켈레톤은 「불러오는 중」 |
+| 로딩 · 빈 · 오류 | C12 · M8 · M32: 0.5초 넘으면 스켈레톤, 반짝임 없음 / 그림 없이 제목 · 이유 · 행동 하나 |
+
+개발 빌드 실행 인자: `-PumGalleryAnchor C12`(컴포넌트 갤러리 섹션으로 바로 가기), MVP 흐름은 [`docs/mvp/release.md`](../mvp/release.md)의 예시 데이터 인자.
 
 ## 오류 처리
 

@@ -1,61 +1,37 @@
-# 품(Pum) — 소규모 사업장 근무 · 급여
+<p align="center">
+  <img src="Pum/Pum/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="100" alt="앱 아이콘 — 라이트">
+  &nbsp;
+  <img src="Pum/Pum/Assets.xcassets/AppIcon.appiconset/AppIcon-Dark.png" width="100" alt="앱 아이콘 — 다크">
+  &nbsp;
+  <img src="Pum/Pum/Assets.xcassets/AppIcon.appiconset/AppIcon-Tinted.png" width="100" alt="앱 아이콘 — 틴트">
+  <br>
+  <sub>라이트 · 다크 · 틴트</sub>
+</p>
 
-출퇴근 기록부터 급여 계산 · 명세서 · 지급 처리까지. 설계는 Claude Design 프로젝트 「근무 관리 급여 시스템」, 정리본은 [`docs/design/`](docs/design/README.md).
+<h1 align="center">품</h1>
 
-- 작업 규칙: [`AGENTS.md`](AGENTS.md) · 코드 규칙 [`docs/conventions/code.md`](docs/conventions/code.md) · Git [`docs/conventions/git.md`](docs/conventions/git.md)
-- 요구사항 추적: [`docs/requirements/traceability.md`](docs/requirements/traceability.md)
+<p align="center">
+  <strong>직원 근무 기록부터 월급 계산, 급여명세서 PDF까지.</strong><br>
+  사장님 혼자 쓰는 iPhone 월급 계산 앱 · 회원가입 없이 기기에만 저장
+</p>
 
-## 지금 있는 것
+<p align="center">
+  <a href="https://unib35.github.io/Pum/support.html">지원</a> ·
+  <a href="https://unib35.github.io/Pum/privacy.html">개인정보 처리방침</a> ·
+  <a href="https://github.com/unib35/Pum/issues">문의</a>
+</p>
 
-| 영역 | 상태 |
-|---|---|
-| iOS 앱 (`Pum/`) | 디자인 토큰 · 공통 컴포넌트(C1 · C2 · C5 · C11 · C12) · 컴포넌트 갤러리 · 인증 인터페이스(가짜 구현) |
-| 디자인 토큰 (`packages/design-tokens/`) | Claude Design `tokens/*.css` → iOS Swift · JSON 생성 |
-| Android · Web · Supabase | 아직 없음 |
+---
 
-## 필요한 도구 (확인한 버전)
+## 할 수 있는 것
 
-| 도구 | 버전 | 용도 |
-|---|---|---|
-| Xcode | 26.5 (Swift 6.3.2 컴파일러, 프로젝트 언어 모드 Swift 5) | iOS 빌드 · 테스트 |
-| iOS 시뮬레이터 | iOS 26.5 · iPhone 17 | 최소 지원 iOS 26.5(프로젝트 기본값, 미확정) |
-| Node.js | 26.5.0 (필요 ≥ 22) | 토큰 생성 · 테스트(외부 패키지 없음) |
-| Supabase CLI | 2.109.1 | 서버(아직 미사용) |
+- **직원 등록** — 시급 또는 월급, 일하는 요일과 시간
+- **근무 기록** — 근로조건대로 한 달이 채워지고, 달라진 날만 고쳐요
+- **월급 계산** — 기본급 · 주휴수당 · 연장 · 야간 · 휴일 가산(상시 5인 이상) · 3.3% 공제, 항목마다 계산 근거
+- **급여명세서** — 확정한 달의 명세서를 PDF로 만들어 원하는 앱으로 보내요
 
-## 명령
+계산은 입력한 근로조건과 근무 기록을 바탕으로 한 참고용이며, 노무 자문을 대신하지 않습니다.
 
-### 디자인 토큰
+## 빌드
 
-```sh
-cd packages/design-tokens
-npm run build   # src/*.css → dist/tokens.json, Pum/Pum/DesignSystem/Generated/PumTokens.swift
-npm run check   # 생성물이 원본과 같은지 검사(다르면 실패)
-npm test        # 파서 · 값 테스트
-```
-
-토큰을 바꾸려면 Claude Design의 `tokens/*.css`를 `src/`에 그대로 복사하고 `npm run build`. 생성물(`PumTokens.swift`, `dist/`)을 손으로 고치지 않는다.
-
-### iOS
-
-```sh
-cd Pum
-# 빌드
-xcodebuild -project Pum.xcodeproj -scheme Pum -destination 'platform=iOS Simulator,name=iPhone 17' build
-# 단위 테스트 (Swift Testing)
-xcodebuild -project Pum.xcodeproj -scheme Pum -destination 'platform=iOS Simulator,name=iPhone 17' test -only-testing:PumTests
-```
-
-- 실행하면 컴포넌트 갤러리가 뜬다. 섹션으로 바로 가기: 실행 인자 `-PumGalleryAnchor C12` (C1 · C2 · C5 · F4 · C12 · C11).
-- 디자인 비교 자료: [`docs/design/compare/`](docs/design/compare/README.md)
-
-## 테마 · 글꼴 · 접근성
-
-| 항목 | 기준 |
-|---|---|
-| 테마 | 라이트만. 디자인에 다크 모드 값이 없어 `.preferredColorScheme(.light)`로 고정(다크 모드는 디자인 결정 필요) |
-| 글꼴 | Pretendard v1.3.9 정적 5종(Regular · Medium · SemiBold · Bold · ExtraBold)을 앱에 포함, 실행 시 등록. 라이선스 SIL OFL 1.1 (`Pum/Pum/Resources/Fonts/Pretendard-LICENSE.txt`) |
-| 글자 크기 | 디자인 11단계를 iOS 텍스트 스타일에 묶어 동적 글자 크기를 따른다. 숫자는 고정폭(F4) |
-| 터치 영역 | 최소 44pt(`--tap-min`) |
-| 동작 줄이기 | M22 — 이동 · 크기 변화 대신 페이드, 스켈레톤 깜빡임 정지, 누름 축소 없음 |
-| VoiceOver | 배지는 「상태: …」, 토스트는 안내 방송, 스켈레톤은 「불러오는 중」 |
-| 로딩 · 빈 · 오류 | C12 · M8 · M32: 0.5초 넘으면 스켈레톤, 반짝임 없음 / 그림 없이 제목 · 이유 · 행동 하나 |
+Xcode 26 이상에서 `Pum/Pum.xcodeproj`를 열고 `Pum` 스킴을 실행합니다. iPhone · iOS 18 이상.

@@ -54,7 +54,7 @@ Workplace ─┬─< Employee ─┬─< WorkTerms      (근로조건 이력, �
 
 ## 사용자 할 일(1회)
 
-1. Apple 개발자 계정 → Certificates, Identifiers & Profiles → iCloud Containers에서 컨테이너 만들기(예: `iCloud.kr.co.lee.Pum` — 번들 ID 확정 뒤).
+1. Apple 개발자 계정 → Certificates, Identifiers & Profiles → iCloud Containers에서 컨테이너 만들기(예: `iCloud.kr.co.lee.Pum` — 1.0은 기기 저장만, 다음 업데이트에서, DEC-034).
 2. Xcode → Pum 타깃 → Signing & Capabilities에서
    - **iCloud** 추가 → CloudKit 체크 → 위 컨테이너 선택
    - **Background Modes** 추가 → Remote notifications 체크
