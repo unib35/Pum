@@ -1,7 +1,14 @@
 // UI-IOS-19a · UI-IOS-19b · REQ-082 — 사장님 · 연도 전환 + 새 시급 정하기 시트.
-// 직원 분류 · 월 인건비 · 계약서 건수는 서버 값(화면에서 계산하지 않음 — 급여 계산은 엔진만). 금액은 정수(원).
+// 직원 분류 · 월 인건비 · 계약서 건수는 밖에서 받는다(서버 값, MVP는 SoloWageTransition · 계산 엔진). 금액은 정수(원).
 // MVP(DEC-035): 계약서 · 공휴일 줄 없이 「새 시급 저장」, 월급제는 월 금액으로 보여 준다.
 import Foundation
+
+/// 최저임금 기준 금액 — 월급제는 최저시급 × 209시간
+nonisolated enum WageFloor {
+    static func amount(minimumHourly: Int, isMonthly: Bool) -> Int {
+        isMonthly ? minimumHourly * PayrollCalculator.monthlyStandardHours : minimumHourly
+    }
+}
 
 /// 직원 한 명 — 이름 · 아바타 색 번호 · 지금 시급은 서버 값
 nonisolated struct WageEmployee: Identifiable, Equatable, Sendable {
@@ -15,8 +22,7 @@ nonisolated struct WageEmployee: Identifiable, Equatable, Sendable {
 
     /// 「10,320원」 · 「월 2,300,000원」
     var amountText: String { (isMonthly ? "월 " : "") + WageYearTransitionState.won(currentWage) }
-    /// 최저임금 기준 — 월급제는 최저시급 × 209시간
-    func floor(_ minimumHourly: Int) -> Int { SoloWageTransition.required(minimumHourly, isMonthly: isMonthly) }
+    func floor(_ minimumHourly: Int) -> Int { WageFloor.amount(minimumHourly: minimumHourly, isMonthly: isMonthly) }
 }
 
 /// 퇴사 예정 직원 — 대상 아님

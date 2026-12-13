@@ -74,13 +74,27 @@ struct WageYearTransitionUseCaseTests {
         WageYearTransitionUseCase(employees: store.employees, workDays: store.workDays, payroll: store.payroll, now: { now })
     }
     private func id(_ employee: Employee) -> String { "\(employee.persistentModelID)" }
+    private func plan(_ store: DataTestStore, _ workplace: Workplace) throws -> SoloWageTransition.Plan {
+        SoloWageTransition.plan(try store.employees.list(in: workplace, includeLeft: true), year: 2027)
+    }
 
     @Test func 일월_일일_기준으로_나눈다() throws {
         let store = try DataTestStore()
         let (workplace, employee) = try store.makeEmployee() // 시급 10,320
-        let plan = try useCase(store).plan(workplace, today: 20261213)
-        #expect(plan.year == 2027)
-        #expect(plan.below.map(\.id) == [id(employee)])
+        #expect(try plan(store, workplace).below.map(\.id) == [id(employee)])
+    }
+
+    @Test func 일월_일일_전_퇴사는_빼고_뒤_퇴사는_넣는다() throws {
+        let store = try DataTestStore()
+        let (workplace, leaving) = try store.makeEmployee(name: "12월 퇴사")
+        try store.employees.update(leaving) { $0.leaveDayKey = 20261231 }
+        let staying = try store.employees.create(in: workplace, name: "1월 퇴사", phone: nil, birthDayKey: nil,
+                                                 hireDayKey: 20260101, colorIndex: 1, memo: "")
+        try store.employees.addTerms(WorkTerms(effectiveFromDayKey: 20260101, wageType: .hourly, amount: 10_320,
+                                               workWeekdays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1080,
+                                               breakMinutes: 60), to: staying)
+        try store.employees.update(staying) { $0.leaveDayKey = 20270115 } // 1월 15일까지 새 최저임금을 받는다
+        #expect(try plan(store, workplace).below.map(\.id) == [id(staying)])
     }
 
     @Test func 새_시급은_일월_일일부터_다른_조건은_그대로() throws {
@@ -94,7 +108,31 @@ struct WageYearTransitionUseCaseTests {
         #expect(new.effectiveFromDayKey == 20270101)
         #expect(new.workWeekdays == [1, 2, 3, 4, 5])
         #expect((new.startMinute, new.endMinute, new.breakMinutes) == (540, 1080, 60))
-        #expect(try useCase(store).plan(workplace, today: 20261213).below.isEmpty)
+        #expect(try plan(store, workplace).below.isEmpty)
+    }
+
+    @Test func 일월_일일_뒤_입사는_입사일부터() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee(hireDayKey: 20270201)
+        try useCase(store, now: .now).apply(workplace, amounts: [id(employee): 11_000], year: 2027) // 등록한 조건보다 나중에 만든다
+        #expect(employee.terms(on: 20270201)?.amount == 11_000)
+        #expect(employee.terms(on: 20270201)?.effectiveFromDayKey == 20270201)
+    }
+
+    @Test func 바뀌지_않은_금액은_더하지_않는다() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee()
+        try useCase(store).apply(workplace, amounts: [id(employee): 10_320], year: 2027)
+        #expect(try store.employees.termsHistory(of: employee).count == 1)
+    }
+
+    @Test func 최저_미만이면_아무것도_저장하지_않는다() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee()
+        #expect(throws: WageYearTransitionUseCase.Failure.belowMinimum(employeeID: id(employee))) {
+            try useCase(store).apply(workplace, amounts: [id(employee): 10_699], year: 2027)
+        }
+        #expect(try store.employees.termsHistory(of: employee).count == 1)
     }
 
     @Test func 같은_날로_다시_저장하면_나중_것() throws {
@@ -108,9 +146,12 @@ struct WageYearTransitionUseCaseTests {
     @Test func 월_인건비_예상은_지난달_근무를_새_금액으로_다시_계산() throws {
         let store = try DataTestStore()
         let (workplace, employee) = try store.makeEmployee() // 월–금 8시간
+        try useCase(store).prepare(workplace, year: 2026, month: 11)
+        let days = try store.count(WorkDay.self)
         // 2026년 11월: 평일 21일 × 8시간 + 주휴 5주 × 8시간 = 208시간
         let delta = try useCase(store).costDelta(workplace, amounts: [id(employee): 10_700], year: 2026, month: 11)
         #expect(delta == (10_700 - 10_320) * 208)
+        #expect(try store.count(WorkDay.self) == days) // 입력마다 다시 계산해도 저장소는 그대로
     }
 
     @Test func 월급제_인건비_차이는_월급_차이() throws {
@@ -119,6 +160,7 @@ struct WageYearTransitionUseCaseTests {
         try store.employees.addTerms(WorkTerms(effectiveFromDayKey: 20260601, wageType: .monthly, amount: 2_200_000,
                                                workWeekdays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1080,
                                                breakMinutes: 60), to: employee)
+        try useCase(store).prepare(workplace, year: 2026, month: 11)
         let delta = try useCase(store).costDelta(workplace, amounts: [id(employee): 2_236_300], year: 2026, month: 11)
         #expect(delta == 36_300)
     }

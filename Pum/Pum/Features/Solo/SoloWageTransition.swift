@@ -33,7 +33,7 @@ enum SoloWageTransition {
         return MinimumWage.table[year + 1] == nil ? year : year + 1
     }
 
-    /// 1월 1일(또는 그 뒤 입사일)에 재직하는 직원과 그날의 근로조건
+    /// 1월 1일(또는 그 뒤 입사일)에 재직하는 직원과 그날의 근로조건. 1월 1일 뒤 퇴사 예정이어도 그때까지는 새 최저임금 대상
     static func targets(_ employees: [Employee], year: Int) -> [(employee: Employee, terms: WorkTerms)] {
         employees.compactMap { employee in
             let day = startDay(of: employee, year: year)
@@ -54,17 +54,12 @@ enum SoloWageTransition {
         }, year: year)
     }
 
-    /// 월급제는 최저시급 × 209시간과 비교한다
-    nonisolated static func required(_ minimumHourly: Int, isMonthly: Bool) -> Int {
-        isMonthly ? minimumHourly * PayrollCalculator.monthlyStandardHours : minimumHourly
-    }
-
     enum Kind { case below, thin, fine }
 
     static func kind(_ person: Person, minimum: Int, increase: Int) -> Kind {
-        let floor = required(minimum, isMonthly: person.isMonthly)
+        let floor = WageFloor.amount(minimumHourly: minimum, isMonthly: person.isMonthly)
         if person.amount < floor { return .below }
-        return person.amount - floor <= required(increase, isMonthly: person.isMonthly) ? .thin : .fine
+        return person.amount - floor <= WageFloor.amount(minimumHourly: increase, isMonthly: person.isMonthly) ? .thin : .fine
     }
 
     static func plan(_ people: [Person], year: Int) -> Plan {
@@ -96,7 +91,7 @@ extension SoloWageTransition {
     }
 
     static func initialAmounts(_ plan: Plan) -> [String: Int] {
-        let below = plan.below.map { ($0.id, required(plan.minimum, isMonthly: $0.isMonthly)) }
+        let below = plan.below.map { ($0.id, WageFloor.amount(minimumHourly: plan.minimum, isMonthly: $0.isMonthly)) }
         let thin = plan.thin.map { ($0.id, $0.amount) }
         return Dictionary(uniqueKeysWithValues: below + thin)
     }

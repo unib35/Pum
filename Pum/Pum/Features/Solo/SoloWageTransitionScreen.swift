@@ -10,6 +10,7 @@ struct SoloWageTransitionScreen: View {
     /// 연 순간의 분류 — 저장하는 동안 목록이 바뀌지 않게 한 번만 만든다
     @State private var plan: SoloWageTransition.Plan?
     @State private var costDelta = 0
+    @State private var saveFailed = false
 
     private let today = SeoulDayKey.from(.now)
 
@@ -26,13 +27,19 @@ struct SoloWageTransitionScreen: View {
                     onSend: { inputs, done in
                         let ok = save(workplace, inputs, year: plan.year)
                         done(ok)
-                        if ok { router.back() }
+                        if ok { router.back() } else { saveFailed = true }
                     })
             } else {
                 PumColor.bgApp.ignoresSafeArea()
             }
         }
         .onAppear(perform: load)
+        .onChange(of: workplaces.count) { load() }
+        .alert("저장하지 못했어요", isPresented: $saveFailed) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text("잠시 후 다시 눌러 주세요")
+        }
     }
 
     private var useCase: WageYearTransitionUseCase {
@@ -48,14 +55,19 @@ struct SoloWageTransitionScreen: View {
     }
 
     private func load() {
-        guard plan == nil, let workplace = workplaces.first,
-              let loaded = try? useCase.plan(workplace, today: today) else { return }
+        guard plan == nil, let workplace = workplaces.first else { return }
+        let employees = (workplace.employees ?? []).sorted { $0.createdAt < $1.createdAt }
+        let loaded = SoloWageTransition.plan(employees, year: SoloWageTransition.targetYear(today: today))
         plan = loaded
+        try? useCase.prepare(workplace, year: lastMonth.year, month: lastMonth.month) // 못 채우면 기록된 근무로만 예상한다
         updateCost(workplace, amounts: SoloWageTransition.initialAmounts(loaded))
     }
 
+    /// 계산하지 못하면 앞 예상값을 그대로 둔다
     private func updateCost(_ workplace: Workplace, amounts: [String: Int]) {
-        costDelta = (try? useCase.costDelta(workplace, amounts: amounts, year: lastMonth.year, month: lastMonth.month)) ?? 0
+        if let delta = try? useCase.costDelta(workplace, amounts: amounts, year: lastMonth.year, month: lastMonth.month) {
+            costDelta = delta
+        }
     }
 
     private func save(_ workplace: Workplace, _ inputs: [NewWageInput], year: Int) -> Bool {
