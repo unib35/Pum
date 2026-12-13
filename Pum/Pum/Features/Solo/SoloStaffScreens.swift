@@ -134,24 +134,27 @@ struct SoloRegisterContractScreen: View {
             onBack: router.back,
             onAddPhoto: { picking = true },
             onRegister: { _, done in
-                if register() {
-                    flow.reset()
-                    router.backToRoot()
-                } else {
-                    failed = true
-                    done()
+                Task {
+                    await flow.photosLoaded()
+                    if register() {
+                        flow.reset()
+                        router.backToRoot()
+                    } else {
+                        failed = true
+                        done()
+                    }
                 }
             })
         .photosPicker(isPresented: $picking, selection: $picked, matching: .images)
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
             picked = []
-            Task {
+            flow.loadPhotos {
+                var loaded: [Data] = []
                 for item in items {
-                    if let data = try? await item.loadTransferable(type: Data.self) {
-                        flow.photos.append(.init(data: data))
-                    }
+                    if let data = try? await item.loadTransferable(type: Data.self) { loaded.append(data) }
                 }
+                return loaded
             }
         }
         .alert("저장하지 못했어요", isPresented: $failed) {

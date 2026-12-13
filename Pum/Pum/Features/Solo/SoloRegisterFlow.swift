@@ -19,6 +19,26 @@ final class SoloRegisterFlow {
     var weekdays: Set<Int> = [1, 2, 3, 4, 5]
     var hours = PumTimeRangeValue(startMinutes: 9 * 60, endMinutes: 18 * 60, breakMinutes: 60)
     var photos: [Photo] = []
+    /// 등록 한 번을 가리킨다. 비우면 바뀌어, 그 전에 시작한 사진 불러오기는 붙지 않는다(#502).
+    @ObservationIgnored private var session = UUID()
+    @ObservationIgnored private var photoLoading: Task<Void, Never>?
+
+    /// 사진을 순서대로 불러와 이 등록에 붙인다. 다 오기 전에 비우면 버린다.
+    func loadPhotos(_ load: @escaping () async -> [Data]) {
+        let session = self.session
+        let previous = photoLoading
+        photoLoading = Task {
+            await previous?.value
+            let loaded = await load()
+            guard session == self.session else { return }
+            photos.append(contentsOf: loaded.map { Photo(data: $0) })
+        }
+    }
+
+    /// 등록 직전에 불러오는 중인 사진을 기다린다.
+    func photosLoaded() async {
+        await photoLoading?.value
+    }
 
     func reset() {
         let fresh = SoloRegisterFlow()
@@ -30,6 +50,7 @@ final class SoloRegisterFlow {
         weekdays = fresh.weekdays
         hours = fresh.hours
         photos = []
+        session = UUID()
     }
 
     /// 금액을 손대지 않았으면(그 해 최저 그대로) 바뀐 입사일의 해 최저임금으로 맞춘다(#495)

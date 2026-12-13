@@ -130,4 +130,26 @@ struct SoloRegisterFlowTests {
         flow.hireDayKey = SeoulDayKey.make(year: thisYear + 1, month: 1, day: 2)
         #expect(flow.amount == 12_000)
     }
+
+    /// #502 — 늦게 온 사진이 다음 직원 등록(같은 흐름 객체)에 붙던 일
+    @Test func 등록을_마친_뒤_늦게_온_사진은_붙이지_않는다() async {
+        let flow = SoloRegisterFlow()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        flow.loadPhotos {
+            for await _ in gate { break }
+            return [Data([1])]
+        }
+        flow.reset()
+        open.yield()
+        await flow.photosLoaded()
+        #expect(flow.photos.isEmpty)
+    }
+
+    @Test func 등록_전에_불러오는_사진을_기다린다() async {
+        let flow = SoloRegisterFlow()
+        flow.loadPhotos { [Data([1]), Data([2])] }
+        flow.loadPhotos { [Data([3])] }
+        await flow.photosLoaded()
+        #expect(flow.photos.map(\.data) == [Data([1]), Data([2]), Data([3])])
+    }
 }
