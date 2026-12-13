@@ -20,23 +20,26 @@ struct RegisterEmployeeUseCase {
     let workDays: WorkDayRepository
     var today: () -> Int = { SeoulDayKey.from(.now) }
 
+    /// 모두 저장되거나 아무것도 남지 않는다(#501) — 실패 뒤 다시 눌러도 직원이 둘이 되지 않는다.
     @discardableResult
     func execute(_ input: EmployeeRegistration, in workplace: Workplace) throws -> Employee {
-        let colorIndex = workplace.employees?.count ?? 0 // 아바타가 팔레트 수로 나눠 쓴다
-        let employee = try employees.create(
-            in: workplace, name: input.name, phone: input.phone, birthDayKey: nil,
-            hireDayKey: input.hireDayKey, colorIndex: colorIndex, memo: "")
-        try employees.addTerms(WorkTerms(
-            effectiveFromDayKey: input.hireDayKey, wageType: input.wageType, amount: input.amount,
-            workWeekdays: input.weekdays, startMinute: input.startMinute, endMinute: input.endMinute,
-            breakMinutes: input.breakMinutes), to: employee)
-        for photo in input.contractPhotos {
-            try employees.addContractPhoto(photo, to: employee)
+        try employees.inTransaction {
+            let colorIndex = workplace.employees?.count ?? 0 // 아바타가 팔레트 수로 나눠 쓴다
+            let employee = try employees.create(
+                in: workplace, name: input.name, phone: input.phone, birthDayKey: nil,
+                hireDayKey: input.hireDayKey, colorIndex: colorIndex, memo: "")
+            try employees.addTerms(WorkTerms(
+                effectiveFromDayKey: input.hireDayKey, wageType: input.wageType, amount: input.amount,
+                workWeekdays: input.weekdays, startMinute: input.startMinute, endMinute: input.endMinute,
+                breakMinutes: input.breakMinutes), to: employee)
+            for photo in input.contractPhotos {
+                try employees.addContractPhoto(photo, to: employee)
+            }
+            let now = today()
+            if input.hireDayKey <= now {
+                try workDays.fillScheduled(for: employee, year: SeoulDayKey.year(now), month: SeoulDayKey.month(now))
+            }
+            return employee
         }
-        let now = today()
-        if input.hireDayKey <= now {
-            try workDays.fillScheduled(for: employee, year: SeoulDayKey.year(now), month: SeoulDayKey.month(now))
-        }
-        return employee
     }
 }
