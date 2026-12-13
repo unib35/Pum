@@ -183,11 +183,10 @@ enum SoloPayroll {
         let previous = month == 1 ? (year - 1, 12) : (year, month - 1)
         let before = Self.rows(workplace, year: previous.0, month: previous.1, context: context).rows
         let total = rows.reduce(0) { $0 + $1.netPay }
-        let next = month == 12 ? 1 : month + 1
-        let payday = min(workplace.payday, SeoulDayKey.daysInMonth(year: month == 12 ? year + 1 : year, month: next))
+        let payDay = payDayKey(workplace, year: year, month: month, context: context)
         return OwnerPayrollRecord(
             monthTitle: "\(year)년 \(month)월", stage: closed ? .confirmed : .needsReview, pendingCount: 0,
-            totalAmount: total, payDayText: "\(next)월 \(payday)일", employeeCount: rows.count,
+            totalAmount: total, payDayText: monthDayText(payDay), employeeCount: rows.count,
             totalMinutes: rows.reduce(0) { $0 + $1.workMinutes },
             deltaAmount: total - before.reduce(0) { $0 + $1.netPay },
             employees: rows.map { row in
@@ -246,7 +245,7 @@ enum SoloPayroll {
     /// 명세서 + 계산 근거(PDF용)
     static func payslipWithTrace(_ workplace: Workplace, employeeID: String, year: Int, month: Int,
                                  context: ModelContext) -> (record: PayslipRecord, trace: [String])? {
-        let draft: (name: String, draft: PayslipDraft)?
+        let draft: (name: String, draft: PayslipDraft, workplaceName: String?, payDayKey: Int?)?
         let closed = closedMonth(workplace, year: year, month: month, context: context)
         if let closed {
             draft = (closed.payslips ?? [])
@@ -255,20 +254,20 @@ enum SoloPayroll {
                     (slip.employeeName, PayslipDraft(payItems: slip.payItems, deductionItems: slip.deductionItems,
                                                      grossPay: slip.grossPay, totalDeduction: slip.totalDeduction,
                                                      netPay: slip.netPay, traceLines: slip.traceLines,
-                                                     workDays: slip.workDays, workedMinutes: slip.workedMinutes))
+                                                     workDays: slip.workDays, workedMinutes: slip.workedMinutes),
+                     slip.workplaceName.isEmpty ? nil : slip.workplaceName, slip.payDayKey == 0 ? nil : slip.payDayKey)
                 }
         } else {
             draft = ((try? useCase(context).calculate(workplace, year: year, month: month, fill: false)) ?? [])
                 .first { "\($0.employee.persistentModelID)" == employeeID }
-                .map { ($0.employee.name, MonthlyPayrollUseCase.draft($0)) }
+                .map { ($0.employee.name, MonthlyPayrollUseCase.draft($0), nil, nil) }
         }
         guard let draft else { return nil }
-        let next = month == 12 ? (year + 1, 1) : (year, month + 1)
-        let payday = min(workplace.payday, SeoulDayKey.daysInMonth(year: next.0, month: next.1))
+        let payDay = draft.payDayKey ?? workplace.payDayKey(year: year, month: month)
         let d = draft.draft
         return (PayslipRecord(
-            monthTitle: "\(year)년 \(month)월", workplaceName: workplace.name, employeeName: draft.name,
-            payDateText: String(format: "%d.%02d.%02d", next.0, next.1, payday),
+            monthTitle: "\(year)년 \(month)월", workplaceName: draft.workplaceName ?? workplace.name, employeeName: draft.name,
+            payDateText: String(format: "%d.%02d.%02d", SeoulDayKey.year(payDay), SeoulDayKey.month(payDay), SeoulDayKey.day(payDay)),
             workSummary: "\(d.workDays)일 \u{00B7} \(hoursText(d.workedMinutes))",
             statusText: closed == nil ? "마감 전" : "확정",
             earnings: d.payItems.enumerated().map { PayslipLine(id: "p\($0.offset)", label: $0.element.name, amount: $0.element.amount) },
@@ -287,16 +286,25 @@ enum SoloPayroll {
     /// 20h — 확정한 달의 받는 사람 · PDF
     static func sendState(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) -> PayslipSendDirectState {
         let (rows, _) = Self.rows(workplace, year: year, month: month, context: context)
-        let next = month == 12 ? 1 : month + 1
-        let payday = min(workplace.payday, SeoulDayKey.daysInMonth(year: month == 12 ? year + 1 : year, month: next))
+        let payDay = payDayKey(workplace, year: year, month: month, context: context)
         return PayslipSendDirectState(
-            monthText: "\(year)년 \(month)월분 \u{00B7} 지급일 \(next)월 \(payday)일",
+            monthText: "\(year)년 \(month)월분 \u{00B7} 지급일 \(monthDayText(payDay))",
             recipients: rows.map {
                 .init(id: $0.id, name: $0.name, initial: PumAvatar.initial(for: $0.name), methodText: "PDF",
                       netPay: $0.netPay, hasApp: false)
             },
             sendCount: rows.count, isSolo: true)
     }
+
+    /// 지급일 — 확정한 달은 확정할 때 저장한 날, 아니면(예전 명세서 포함) 지금 급여일 설정
+    static func payDayKey(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) -> Int {
+        let saved = closedMonth(workplace, year: year, month: month, context: context)?.payslips?
+            .map(\.payDayKey).first { $0 != 0 }
+        return saved ?? workplace.payDayKey(year: year, month: month)
+    }
+
+    /// 20261010 → 「10월 10일」
+    static func monthDayText(_ dayKey: Int) -> String { "\(SeoulDayKey.month(dayKey))월 \(SeoulDayKey.day(dayKey))일" }
 
     /// 4950 → 「82h 30m」(원문 표기)
     static func hoursText(_ minutes: Int) -> String {

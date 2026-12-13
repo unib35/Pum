@@ -232,6 +232,10 @@ final class SwiftDataPayrollRepository: PayrollRepository {
                               netPay: draft.netPay, traceLines: draft.traceLines, createdAt: date)
         payslip.workDays = draft.workDays
         payslip.workedMinutes = draft.workedMinutes
+        if let workplace = payrollMonth.workplace {
+            payslip.workplaceName = workplace.name
+            payslip.payDayKey = workplace.payDayKey(year: payrollMonth.year, month: payrollMonth.month)
+        }
         context.insert(payslip)
         payslip.employee = employee
         payslip.payrollMonth = payrollMonth
