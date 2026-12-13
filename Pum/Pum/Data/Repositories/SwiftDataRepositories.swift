@@ -1,8 +1,55 @@
 import Foundation
 import SwiftData
 
-// SwiftData 구현. 바꿀 때마다 바로 저장한다(앱이 꺼져도 기록이 남게).
+// SwiftData 구현. 바꿀 때마다 바로 저장한다(앱이 꺼져도 기록이 남게). 업무 단위로 묶은 쓰기는 끝에서 한 번 저장한다.
 // 관계 조건은 #Predicate 대신 날짜 범위로 가져온 뒤 메모리에서 거른다(MVP 규모 · Optional 관계 조건의 불안정 회피).
+
+/// 저장소들은 같은 context를 나눠 쓰므로, 묶음 중인지는 context마다 기억한다(#501).
+enum SwiftDataTransaction {
+    private static var open: Set<ObjectIdentifier> = []
+
+    /// 안쪽 쓰기의 저장을 미뤘다가 끝에서 한 번 저장한다. 오류가 나면 저장하지 않은 변경을 모두 되돌린다.
+    /// 이미 묶음 안이면 바깥 묶음에 맡긴다.
+    static func perform<T>(_ context: ModelContext, _ work: () throws -> T) throws -> T {
+        let id = ObjectIdentifier(context)
+        guard !open.contains(id) else { return try work() }
+        open.insert(id)
+        defer { open.remove(id) }
+        do {
+            let result = try work()
+            try context.save()
+            return result
+        } catch {
+            discardChanges(context)
+            throw error
+        }
+    }
+
+    /// rollback()만으로는 이미 저장된 쪽의 관계 배열(사업장의 직원 목록 등)에 새 객체가 남아
+    /// 다음 저장 때 되살아난다. 새로 넣은 객체의 주인 연결을 끊어 배열에서 뺀 뒤 지우고 되돌린다.
+    private static func discardChanges(_ context: ModelContext) {
+        for model in context.insertedModelsArray {
+            switch model {
+            case let employee as Employee: employee.workplace = nil
+            case let terms as WorkTerms: terms.employee = nil
+            case let photo as ContractPhoto: photo.employee = nil
+            case let day as WorkDay: day.employee = nil
+            case let month as PayrollMonth: month.workplace = nil
+            case let slip as Payslip:
+                slip.employee = nil
+                slip.payrollMonth = nil
+            default: break
+            }
+            context.delete(model)
+        }
+        context.rollback()
+    }
+
+    static func save(_ context: ModelContext) throws {
+        guard !open.contains(ObjectIdentifier(context)) else { return }
+        try context.save()
+    }
+}
 
 final class SwiftDataWorkplaceRepository: WorkplaceRepository {
     private let context: ModelContext
@@ -13,7 +60,7 @@ final class SwiftDataWorkplaceRepository: WorkplaceRepository {
     func create(name: String, isFiveOrMore: Bool, deduction: Workplace.Deduction, payday: Int) throws -> Workplace {
         let workplace = Workplace(name: name, isFiveOrMore: isFiveOrMore, deduction: deduction, payday: payday)
         context.insert(workplace)
-        try context.save()
+        try SwiftDataTransaction.save(context)
         return workplace
     }
 
@@ -24,12 +71,12 @@ final class SwiftDataWorkplaceRepository: WorkplaceRepository {
     func update(_ workplace: Workplace, _ change: (Workplace) -> Void) throws {
         change(workplace)
         workplace.payday = Workplace.clampedPayday(workplace.payday)
-        try context.save()
+        try SwiftDataTransaction.save(context)
     }
 
     func delete(_ workplace: Workplace) throws {
         context.delete(workplace)
-        try context.save()
+        try SwiftDataTransaction.save(context)
     }
 }
 
@@ -42,6 +89,10 @@ final class SwiftDataEmployeeRepository: EmployeeRepository {
         self.today = today
     }
 
+    func inTransaction<T>(_ work: () throws -> T) throws -> T {
+        try SwiftDataTransaction.perform(context, work)
+    }
+
     @discardableResult
     func create(in workplace: Workplace, name: String, phone: String?, birthDayKey: Int?,
                 hireDayKey: Int, colorIndex: Int, memo: String) throws -> Employee {
@@ -49,7 +100,7 @@ final class SwiftDataEmployeeRepository: EmployeeRepository {
                                 colorIndex: colorIndex, memo: memo)
         context.insert(employee)
         employee.workplace = workplace
-        try context.save()
+        try SwiftDataTransaction.save(context)
         return employee
     }
 
@@ -63,19 +114,19 @@ final class SwiftDataEmployeeRepository: EmployeeRepository {
 
     func update(_ employee: Employee, _ change: (Employee) -> Void) throws {
         change(employee)
-        try context.save()
+        try SwiftDataTransaction.save(context)
     }
 
     func delete(_ employee: Employee) throws {
         context.delete(employee)
-        try context.save()
+        try SwiftDataTransaction.save(context)
     }
 
     @discardableResult
     func addTerms(_ terms: WorkTerms, to employee: Employee) throws -> WorkTerms {
         context.insert(terms)
         terms.employee = employee
-        try context.save()
+        try SwiftDataTransaction.save(context)
         return terms
     }
 
@@ -90,13 +141,13 @@ final class SwiftDataEmployeeRepository: EmployeeRepository {
         let photo = ContractPhoto(imageData: imageData)
         context.insert(photo)
         photo.employee = employee
-        try context.save()
+        try SwiftDataTransaction.save(context)
         return photo
     }
 
     func deleteContractPhoto(_ photo: ContractPhoto) throws {
         context.delete(photo)
-        try context.save()
+        try SwiftDataTransaction.save(context)
     }
 }
 
@@ -104,6 +155,10 @@ final class SwiftDataWorkDayRepository: WorkDayRepository {
     private let context: ModelContext
 
     init(context: ModelContext) { self.context = context }
+
+    func inTransaction<T>(_ work: () throws -> T) throws -> T {
+        try SwiftDataTransaction.perform(context, work)
+    }
 
     private func fetch(in range: ClosedRange<Int>) throws -> [WorkDay] {
         let lower = range.lowerBound
@@ -150,7 +205,7 @@ final class SwiftDataWorkDayRepository: WorkDayRepository {
         target.isHolidayWork = edit.isHolidayWork
         target.reason = edit.reason
         target.editedAt = date
-        try context.save()
+        try SwiftDataTransaction.save(context)
         return target
     }
 
@@ -179,14 +234,14 @@ final class SwiftDataWorkDayRepository: WorkDayRepository {
             context.insert(day)
             day.employee = employee
         }
-        if !planned.isEmpty { try context.save() }
+        if !planned.isEmpty { try SwiftDataTransaction.save(context) }
         return planned.count
     }
 
     func delete(_ day: WorkDay) throws {
         guard day.employee?.isPayrollClosed(on: day.dayKey) != true else { throw WorkDayRepositoryError.closedMonth }
         context.delete(day)
-        try context.save()
+        try SwiftDataTransaction.save(context)
     }
 }
 
@@ -194,6 +249,10 @@ final class SwiftDataPayrollRepository: PayrollRepository {
     private let context: ModelContext
 
     init(context: ModelContext) { self.context = context }
+
+    func inTransaction<T>(_ work: () throws -> T) throws -> T {
+        try SwiftDataTransaction.perform(context, work)
+    }
 
     func findMonth(of workplace: Workplace, year: Int, month: Int) throws -> PayrollMonth? {
         let id = workplace.persistentModelID
@@ -209,14 +268,14 @@ final class SwiftDataPayrollRepository: PayrollRepository {
         let created = PayrollMonth(year: year, month: month)
         context.insert(created)
         created.workplace = workplace
-        try context.save()
+        try SwiftDataTransaction.save(context)
         return created
     }
 
     func close(_ payrollMonth: PayrollMonth, at date: Date) throws {
         payrollMonth.isClosed = true
         payrollMonth.closedAt = date
-        try context.save()
+        try SwiftDataTransaction.save(context)
     }
 
     @discardableResult
@@ -239,7 +298,7 @@ final class SwiftDataPayrollRepository: PayrollRepository {
         context.insert(payslip)
         payslip.employee = employee
         payslip.payrollMonth = payrollMonth
-        try context.save()
+        try SwiftDataTransaction.save(context)
         return payslip
     }
 

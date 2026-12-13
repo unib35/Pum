@@ -45,13 +45,15 @@ struct MonthlyPayrollUseCase {
             }
     }
 
-    /// 근무 마감: 계산 결과를 명세서로 저장하고 그 달을 닫는다.
+    /// 근무 마감: 계산 결과를 명세서로 저장하고 그 달을 닫는다. 모두 저장되거나 아무것도 남지 않는다(#501).
     func close(_ workplace: Workplace, year: Int, month: Int) throws {
-        let payrollMonth = try payroll.month(of: workplace, year: year, month: month)
-        for pay in try calculate(workplace, year: year, month: month) {
-            try payroll.savePayslip(Self.draft(pay), for: pay.employee, in: payrollMonth, at: now())
+        try payroll.inTransaction {
+            let payrollMonth = try payroll.month(of: workplace, year: year, month: month)
+            for pay in try calculate(workplace, year: year, month: month) {
+                try payroll.savePayslip(Self.draft(pay), for: pay.employee, in: payrollMonth, at: now())
+            }
+            try payroll.close(payrollMonth, at: now())
         }
-        try payroll.close(payrollMonth, at: now())
     }
 
     static func draft(_ pay: EmployeePayroll) -> PayslipDraft {

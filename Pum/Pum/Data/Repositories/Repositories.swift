@@ -3,6 +3,12 @@ import Foundation
 // 화면 · ViewModel · UseCase는 이 프로토콜만 안다(구현은 SwiftData*Repository).
 // 날짜는 SeoulDayKey(yyyyMMdd 정수, Asia/Seoul), 금액은 정수 원, 시각은 0시부터의 분.
 
+/// 여러 쓰기를 한 업무 단위로 묶는다(#501). 모두 성공해야 저장하고, 중간에 오류가 나면 아무것도 남기지 않는다.
+/// 같은 저장소(context)를 쓰는 다른 저장소의 쓰기도 함께 묶인다. 묶음 밖의 쓰기는 지금처럼 바로 저장한다.
+protocol TransactionalRepository {
+    func inTransaction<T>(_ work: () throws -> T) throws -> T
+}
+
 protocol WorkplaceRepository {
     @discardableResult
     func create(name: String, isFiveOrMore: Bool, deduction: Workplace.Deduction, payday: Int) throws -> Workplace
@@ -14,7 +20,7 @@ protocol WorkplaceRepository {
     func delete(_ workplace: Workplace) throws
 }
 
-protocol EmployeeRepository {
+protocol EmployeeRepository: TransactionalRepository {
     @discardableResult
     func create(in workplace: Workplace, name: String, phone: String?, birthDayKey: Int?,
                 hireDayKey: Int, colorIndex: Int, memo: String) throws -> Employee
@@ -51,7 +57,7 @@ enum WorkDayRepositoryError: Error, Equatable {
     case closedMonth
 }
 
-protocol WorkDayRepository {
+protocol WorkDayRepository: TransactionalRepository {
     /// 직원의 그 달 근무(날짜 순).
     func days(of employee: Employee, year: Int, month: Int) throws -> [WorkDay]
     /// 사업장 전체 직원의 그 달 근무(날짜 순).
@@ -81,7 +87,7 @@ struct PayslipDraft: Equatable {
     var workedMinutes: Int = 0
 }
 
-protocol PayrollRepository {
+protocol PayrollRepository: TransactionalRepository {
     /// 그 달 급여(없으면 만든다).
     func month(of workplace: Workplace, year: Int, month: Int) throws -> PayrollMonth
     func findMonth(of workplace: Workplace, year: Int, month: Int) throws -> PayrollMonth?

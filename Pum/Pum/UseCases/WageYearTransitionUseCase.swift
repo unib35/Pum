@@ -24,13 +24,15 @@ struct WageYearTransitionUseCase {
         if let below = changes.first(where: { $0.2 < WageFloor.amount(minimumHourly: minimum, isMonthly: $0.1.wageType == .monthly) }) {
             throw Failure.belowMinimum(employeeID: "\(below.0.persistentModelID)")
         }
-        for (employee, terms, amount) in changes {
-            try employees.addTerms(WorkTerms(
-                effectiveFromDayKey: SoloWageTransition.startDay(of: employee, year: year),
-                wageType: terms.wageType, amount: amount,
-                workWeekdays: terms.workWeekdays, startMinute: terms.startMinute, endMinute: terms.endMinute,
-                breakMinutes: terms.breakMinutes, weeklyHolidayWeekday: terms.weeklyHolidayWeekday,
-                createdAt: now()), to: employee)
+        try employees.inTransaction { // 모두 바뀌거나 아무도 바뀌지 않는다(#501)
+            for (employee, terms, amount) in changes {
+                try employees.addTerms(WorkTerms(
+                    effectiveFromDayKey: SoloWageTransition.startDay(of: employee, year: year),
+                    wageType: terms.wageType, amount: amount,
+                    workWeekdays: terms.workWeekdays, startMinute: terms.startMinute, endMinute: terms.endMinute,
+                    breakMinutes: terms.breakMinutes, weeklyHolidayWeekday: terms.weeklyHolidayWeekday,
+                    createdAt: now()), to: employee)
+            }
         }
     }
 
