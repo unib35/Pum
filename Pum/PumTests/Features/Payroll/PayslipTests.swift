@@ -26,6 +26,14 @@ struct PayslipTests {
         #expect(!r.deductionTotalText.contains("-"))
     }
 
+    @Test func 공제가_없으면_0() {
+        var x = r
+        x.deductionTotal = 0
+        #expect(x.deductionTotalText == "0")
+        #expect(!x.hasDeduction)
+        #expect(r.hasDeduction)
+    }
+
     @Test func 합계가_어긋나도_표시는_서버_값() {
         var x = r
         x.grossTotal = 1_000_000
