@@ -54,9 +54,14 @@ enum SoloFormat {
 
 /// 최저임금(원, 시간당). 고시가 나오면 해를 더한다.
 enum MinimumWage {
-    static let table: [Int: Int] = [2025: 10_030, 2026: 10_320]
+    static let table: [Int: Int] = [2025: 10_030, 2026: 10_320, 2027: 10_700]
 
     static func hourly(year: Int) -> Int {
-        table[year] ?? table[table.keys.filter { $0 <= year }.max() ?? 2026] ?? 10_320
+        table[year] ?? table[table.keys.filter { $0 <= year }.max() ?? 2027] ?? 10_700
+    }
+
+    /// 지난 입사일이면 올해, 앞으로의 입사일이면 그 해 최저임금을 따른다.
+    static func year(hireDayKey: Int, today: Int) -> Int {
+        max(SeoulDayKey.year(hireDayKey), SeoulDayKey.year(today))
     }
 }

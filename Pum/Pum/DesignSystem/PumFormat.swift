@@ -18,7 +18,7 @@ nonisolated enum PumFormat {
 
     /// 공제 금액: 항상 U+2212 마이너스.
     static func deduction(_ won: Int) -> String {
-        "\u{2212}" + amount(abs(won))
+        won == 0 ? "0" : "\u{2212}" + amount(abs(won))
     }
 
     /// 303분 → "5시간 03분", 45분 → "45분"

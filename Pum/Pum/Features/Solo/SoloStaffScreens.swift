@@ -78,11 +78,12 @@ struct SoloRegisterTermsScreen: View {
     @State private var editingHours = false
 
     var body: some View {
-        let minimum = MinimumWage.hourly(year: SeoulDayKey.year(flow.hireDayKey))
+        let year = MinimumWage.year(hireDayKey: flow.hireDayKey, today: SeoulDayKey.from(.now))
+        let minimum = MinimumWage.hourly(year: year)
         DirectRegisterTermsView(
             state: DirectRegisterTermsState(
                 hourlyWage: flow.amount, weekdays: flow.weekdays, minimumWage: minimum,
-                minimumWageText: "\(SeoulDayKey.year(flow.hireDayKey)) 최저 \(DirectRegisterTermsState.won(minimum))",
+                minimumWageText: "\(year) 최저 \(DirectRegisterTermsState.won(minimum))",
                 timeRangeText: PumFormat.timeRange(SoloFormat.clock(flow.hours.startMinutes), SoloFormat.clock(flow.hours.endMinutes)),
                 breakAndDurationText: SoloFormat.breakAndDuration(
                     start: flow.hours.startMinutes, end: flow.hours.endMinutes, breakMinutes: flow.hours.breakMinutes),

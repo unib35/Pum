@@ -25,7 +25,13 @@ struct SoloFormatTests {
 
     @Test func 최저임금() {
         #expect(MinimumWage.hourly(year: 2026) == 10_320)
-        #expect(MinimumWage.hourly(year: 2030) == 10_320) // 고시 전에는 마지막 값
+        #expect(MinimumWage.hourly(year: 2027) == 10_700)
+        #expect(MinimumWage.hourly(year: 2030) == 10_700) // 고시 전에는 마지막 값
+    }
+
+    @Test func 최저임금_적용_해는_등록하는_날_기준() {
+        #expect(MinimumWage.year(hireDayKey: 20230301, today: 20261213) == 2026)
+        #expect(MinimumWage.year(hireDayKey: 20270102, today: 20261213) == 2027)
     }
 }
 

@@ -1,0 +1,54 @@
+/* 품 공개 페이지 공통 스타일 — 외부 글꼴 · 스크립트 · 이미지 없음 */
+:root {
+  color-scheme: light dark;
+  --text: #171B26;
+  --sub: #5B6170;
+  --line: #E3E6EB;
+  --link: #2F5BEA;
+  --bg: #FFFFFF;
+  --soft: #F4F5F7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #F2F3F5;
+    --sub: #A9AFBB;
+    --line: #2C313B;
+    --link: #8FA8F5;
+    --bg: #12151C;
+    --soft: #1B1F28;
+  }
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  line-height: 1.7;
+  letter-spacing: -0.2px;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+nav { display: flex; gap: 16px; font-size: 15px; margin: 0 0 28px; }
+h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.6px; }
+h2 { font-size: 18px; margin: 36px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+p, li { font-size: 16px; }
+ol, ul { padding-left: 22px; }
+li + li { margin-top: 6px; }
+a { color: var(--link); }
+.meta { color: var(--sub); font-size: 15px; margin: 0 0 8px; }
+.note { background: var(--soft); border-radius: 12px; padding: 14px 16px; font-size: 15px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--sub); font-weight: 600; }
+details { border-bottom: 1px solid var(--line); padding: 12px 0; }
+summary { font-weight: 600; cursor: pointer; }
+details p, details ul { margin: 8px 0 0; }
+.hero { padding: 24px 0 8px; }
+.hero h1 { font-size: 40px; letter-spacing: -1px; }
+.hero .lead { font-size: 19px; color: var(--sub); margin: 8px 0 28px; }
+.links { list-style: none; padding: 0; margin: 0; }
+.links li { border-top: 1px solid var(--line); padding: 14px 0; margin: 0; }
+.links li:last-child { border-bottom: 1px solid var(--line); }
+.links a { font-weight: 600; text-decoration: none; }
+footer { color: var(--sub); font-size: 14px; margin-top: 40px; }

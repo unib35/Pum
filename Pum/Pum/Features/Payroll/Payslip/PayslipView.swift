@@ -158,7 +158,8 @@ struct PayslipView: View {
             sectionTitle("공제 항목")
             ForEach(record.deductions) { line($0, deduction: true) }
             dashedDivider
-            total("공제 합계", text: record.deductionTotalText, color: PumColor.statusDanger,
+            total("공제 합계", text: record.deductionTotalText,
+                  color: record.hasDeduction ? PumColor.statusDanger : PumColor.textPrimary,
                   a11y: "공제 합계 \(PumFormat.amount(record.deductionTotal))원")
             netBox.padding(.top, PumTokens.Space.s10)
         }

@@ -32,6 +32,7 @@ nonisolated struct PayslipRecord: Equatable, Sendable {
     var headerCaption: String { "급여명세서 · \(monthTitle)분" }
     var grossText: String { PumFormat.amount(grossTotal) }
     var deductionTotalText: String { PumFormat.deduction(deductionTotal) }
+    var hasDeduction: Bool { deductionTotal != 0 }
     var netPayText: String { PumFormat.amount(netPay) + "원" }
 
     /// 확인용: 항목 합 = 합계, 지급 − 공제 = 실지급액

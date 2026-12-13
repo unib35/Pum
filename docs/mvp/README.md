@@ -51,10 +51,9 @@
 | 2 | 데이터: SwiftData 모델 · Repository · iCloud 설정 | 단위 테스트 · 기기 저장 확인 |
 | 3 | MVP 앱 진입 · 탭(직원 · 급여 · 설정, DEC-032), 개발용 시작 화면은 개발 빌드만 — `AppRole.soloOwner` · `ContentView` | 앱 실행 |
 | 4 | 화면별 ViewModel 연결(2i · 1ac · 20a–20h · 1u · 1m · 4c). MVP에서 안 쓰는 칸은 숨김(DEC-033) — 완료(2i · 1ac · 20b–20g · 1u · 1m · 4c) | 흐름 끝까지 |
-| 5 | 명세서 PDF(완료 — `Features/Solo/PayslipDocument.swift`) · 출시 준비([release.md](release.md) — 설정 완료, 아이콘 · 번들 ID · iCloud는 사용자)(번들 ID · 아이콘 · 개인정보 처리방침 · App Store 정보) | TestFlight |
+| 5 | 명세서 PDF(완료 — `Features/Solo/PayslipDocument.swift`) · 출시 준비([release.md](release.md) — 아이콘 · iPhone 전용 · 공개 페이지 완료, DEC-034) | TestFlight |
 
 ## 사용자 할 일
 
-- Apple 개발자 계정에서 iCloud 컨테이너 1회 만들기(단계 2)
-- 번들 ID 확정(지금 `kr.co.lee.Pum`, 미결정)
+- 다음 업데이트: Apple 개발자 계정에서 iCloud 컨테이너 1회 만들기(1.0은 기기 저장만, DEC-034)
 - 출시 전 계산 결과 노무사 확인
