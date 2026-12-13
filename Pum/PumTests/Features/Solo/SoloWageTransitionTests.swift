@@ -1,0 +1,125 @@
+// UI-IOS-19a · UI-IOS-19b · REQ-082 · DEC-035 — MVP 연도 전환: 새해 최저임금으로 직원 나누기 · 1월 1일부터 새 시급
+import Foundation
+import SwiftData
+import Testing
+@testable import Pum
+
+struct SoloWageTransitionTests {
+    private func person(_ id: String, _ amount: Int, monthly: Bool = false) -> SoloWageTransition.Person {
+        SoloWageTransition.Person(id: id, name: id, colorIndex: 0, isMonthly: monthly, amount: amount)
+    }
+
+    @Test func 새해_최저임금이_고시되면_그_해를_본다() {
+        #expect(SoloWageTransition.targetYear(today: 20261213) == 2027)
+        #expect(SoloWageTransition.targetYear(today: 20270105) == 2027) // 2028년 고시 전
+    }
+
+    @Test func 미달_여유_적음_괜찮음() {
+        let plan = SoloWageTransition.plan([
+            person("미달", 10_320), person("100원 위", 10_800), person("380원 위", 11_080), person("괜찮음", 11_500),
+        ], year: 2027)
+        #expect(plan.minimum == 10_700)
+        #expect(plan.previousMinimum == 10_320)
+        #expect(plan.below.map(\.id) == ["미달"])
+        #expect(plan.thin.map(\.id) == ["100원 위", "380원 위"]) // 여유 기준 = 올해 인상폭(380원)
+        #expect(plan.fine.map(\.id) == ["괜찮음"])
+    }
+
+    @Test func 월급제는_최저시급_곱하기_209() {
+        let plan = SoloWageTransition.plan([
+            person("월 미달", 2_236_299, monthly: true),
+            person("월 딱 최저", 2_236_300, monthly: true),
+            person("월 괜찮음", 2_236_300 + 380 * 209 + 1, monthly: true),
+        ], year: 2027)
+        #expect(plan.below.map(\.id) == ["월 미달"])
+        #expect(plan.thin.map(\.id) == ["월 딱 최저"])
+        #expect(plan.fine.map(\.id) == ["월 괜찮음"])
+    }
+
+    @Test func 화면_값은_MVP로() {
+        let plan = SoloWageTransition.plan([person("a", 10_320), person("m", 2_000_000, monthly: true), person("b", 10_800)],
+                                           year: 2027)
+        let state = SoloWageTransition.screenState(plan, today: 20261213)
+        #expect(state.effectiveDateText == "2027년 1월 1일부터")
+        #expect(state.increaseLine == "올해 10,320원 · 380원 인상")
+        #expect(state.backTitle == "직원" && !state.showsHolidayRow && state.footerNotice == nil)
+        #expect(SoloWageTransition.screenState(plan, today: 20270105).increaseLine == "작년 10,320원 · 380원 인상")
+
+        let sheet = SoloWageTransition.sheetState(plan, costDelta: 36_290, costMonth: 11)
+        #expect(sheet.rows.map(\.id) == ["a", "m", "b"])
+        #expect(sheet.initialWages == ["a": 10_700, "m": 2_236_300, "b": 10_800]) // 모자라면 새 최저, 여유 적으면 그대로
+        #expect(sheet.inputs(sheet.initialWages).map(\.employeeID) == ["a", "m"])
+        #expect(sheet.sendTitle == "새 시급 저장" && !sheet.showsContract)
+        #expect(sheet.costDetail == "11월 근무 기준 · 주휴 포함")
+    }
+
+    @Test func 모자란_직원이_없으면_알림_줄_없음() {
+        let plan = SoloWageTransition.plan([person("b", 10_800)], year: 2027)
+        #expect(SoloWageTransition.notice(plan) == nil)
+        let below = SoloWageTransition.plan([person("a", 10_320)], year: 2027)
+        #expect(SoloWageTransition.notice(below) == StaffListNotice(count: 1, title: "2027년 최저임금 10,700원",
+                                                                     detail: "시급 바꿀 직원 1명"))
+    }
+
+    @Test func 알림_줄_문구() {
+        let plan = SoloWageTransition.plan([person("a", 10_320), person("b", 10_000)], year: 2027)
+        #expect(plan.noticeTitle == "2027년 최저임금 10,700원")
+        #expect(plan.noticeDetail == "시급 바꿀 직원 2명")
+    }
+}
+
+@MainActor
+struct WageYearTransitionUseCaseTests {
+    private func useCase(_ store: DataTestStore, now: Date = Date(timeIntervalSince1970: 0)) -> WageYearTransitionUseCase {
+        WageYearTransitionUseCase(employees: store.employees, workDays: store.workDays, payroll: store.payroll, now: { now })
+    }
+    private func id(_ employee: Employee) -> String { "\(employee.persistentModelID)" }
+
+    @Test func 일월_일일_기준으로_나눈다() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee() // 시급 10,320
+        let plan = try useCase(store).plan(workplace, today: 20261213)
+        #expect(plan.year == 2027)
+        #expect(plan.below.map(\.id) == [id(employee)])
+    }
+
+    @Test func 새_시급은_일월_일일부터_다른_조건은_그대로() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee()
+        try useCase(store).apply(workplace, amounts: [id(employee): 10_700], year: 2027)
+
+        #expect(employee.terms(on: 20261231)?.amount == 10_320)
+        let new = try #require(employee.terms(on: 20270101))
+        #expect(new.amount == 10_700)
+        #expect(new.effectiveFromDayKey == 20270101)
+        #expect(new.workWeekdays == [1, 2, 3, 4, 5])
+        #expect((new.startMinute, new.endMinute, new.breakMinutes) == (540, 1080, 60))
+        #expect(try useCase(store).plan(workplace, today: 20261213).below.isEmpty)
+    }
+
+    @Test func 같은_날로_다시_저장하면_나중_것() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee()
+        try useCase(store, now: Date(timeIntervalSince1970: 100)).apply(workplace, amounts: [id(employee): 10_700], year: 2027)
+        try useCase(store, now: Date(timeIntervalSince1970: 200)).apply(workplace, amounts: [id(employee): 10_900], year: 2027)
+        #expect(employee.terms(on: 20270101)?.amount == 10_900)
+    }
+
+    @Test func 월_인건비_예상은_지난달_근무를_새_금액으로_다시_계산() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee() // 월–금 8시간
+        // 2026년 11월: 평일 21일 × 8시간 + 주휴 5주 × 8시간 = 208시간
+        let delta = try useCase(store).costDelta(workplace, amounts: [id(employee): 10_700], year: 2026, month: 11)
+        #expect(delta == (10_700 - 10_320) * 208)
+    }
+
+    @Test func 월급제_인건비_차이는_월급_차이() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee()
+        try store.employees.addTerms(WorkTerms(effectiveFromDayKey: 20260601, wageType: .monthly, amount: 2_200_000,
+                                               workWeekdays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1080,
+                                               breakMinutes: 60), to: employee)
+        let delta = try useCase(store).costDelta(workplace, amounts: [id(employee): 2_236_300], year: 2026, month: 11)
+        #expect(delta == 36_300)
+    }
+}

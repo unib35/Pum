@@ -83,6 +83,15 @@ nonisolated struct StaffMember: Equatable, Sendable, Identifiable {
     var setConditionAccessibilityLabel: String { "\(name) 조건 설정" }
 }
 
+/// 목록 위 알림 줄 — MVP 연도 전환(DEC-035). 모양은 홈 「그 밖에 n건」 줄과 같다
+nonisolated struct StaffListNotice: Equatable, Sendable {
+    let count: Int
+    /// 「2027년 최저임금 10,700원」
+    let title: String
+    /// 「시급 바꿀 직원 2명」
+    let detail: String
+}
+
 nonisolated struct StaffRoster: Equatable, Sendable {
     var workplaceName: String
     var workplaceInitial: String

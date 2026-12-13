@@ -21,6 +21,8 @@ struct WageYearTransitionView: View {
     /// 「새 시급 정하기」 — 시트 값을 불러오는 것은 호출자 몫
     var onSetWages: () -> Void
     var onShowFine: () -> Void
+    /// 시급 입력이 바뀔 때 — MVP는 월 인건비 예상을 다시 계산한다
+    var onDraftChange: ([String: Int]) -> Void
     /// 보내기(직원별 새 시급) — 끝나면 done(성공 여부). 실패면 버튼이 풀리고, 성공이면 잠근 채 둔다
     var onSend: ([NewWageInput], @escaping (Bool) -> Void) -> Void
 
@@ -33,6 +35,7 @@ struct WageYearTransitionView: View {
          onBack: @escaping () -> Void = {},
          onSetWages: @escaping () -> Void = {},
          onShowFine: @escaping () -> Void = {},
+         onDraftChange: @escaping ([String: Int]) -> Void = { _ in },
          onSend: @escaping ([NewWageInput], @escaping (Bool) -> Void) -> Void = { _, done in done(false) }) {
         self.state = state
         self.sheet = sheet
@@ -41,6 +44,7 @@ struct WageYearTransitionView: View {
         self.onBack = onBack
         self.onSetWages = onSetWages
         self.onShowFine = onShowFine
+        self.onDraftChange = onDraftChange
         self.onSend = onSend
     }
 
@@ -53,7 +57,7 @@ struct WageYearTransitionView: View {
                     if !state.below.isEmpty { belowCard }
                     if !state.thin.isEmpty { thinCard }
                     if !state.fine.isEmpty || !state.excluded.isEmpty { fineCard }
-                    holidayCard
+                    if state.showsHolidayRow { holidayCard }
                 }
                 .padding(.horizontal, PumTokens.Size.screenPad)
                 .padding(.top, PumTokens.Space.s14) // 원문 머리 줄 아래 14
@@ -75,6 +79,7 @@ struct WageYearTransitionView: View {
                 )
             }
         }
+        .onChange(of: draft) { _, new in onDraftChange(new) }
         .onChange(of: sheet) { _, new in
             if !touched { draft = new?.initialWages ?? [:] }
             if new == nil { sheetOpen = false }
@@ -103,7 +108,7 @@ struct WageYearTransitionView: View {
             Button(action: onBack) {
                 HStack(spacing: PumTokens.Space.s4) {
                     Image(systemName: "chevron.left").pumText(.headline, weight: .semibold)
-                    Text(WageYearTransitionState.backTitle).pumText(.headline, weight: .semibold)
+                    Text(state.backTitle).pumText(.headline, weight: .semibold)
                 }
                 .foregroundStyle(PumColor.textPrimary)
                 .frame(minWidth: PumTokens.Size.tapMin, minHeight: PumTokens.Size.tapMin, alignment: .leading)
@@ -111,7 +116,7 @@ struct WageYearTransitionView: View {
                 .padding(.vertical, -PumTokens.Space.s2) // DEC-010: 원문 머리 줄 40(누름 영역은 44 유지)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(WageYearTransitionState.backTitle))
+            .accessibilityLabel(Text(state.backTitle))
             Spacer()
         }
         .padding(.horizontal, PumTokens.Size.screenPad)
@@ -246,10 +251,12 @@ struct WageYearTransitionView: View {
     private var footer: some View {
         VStack(spacing: PumTokens.Space.s10) { // 원문 버튼~안내 10
             PumButton(title: WageYearTransitionState.setWagesTitle, action: openSheet)
-            Text(state.footerNotice)
-                .pumText(.caption).foregroundStyle(PumColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            if let notice = state.footerNotice {
+                Text(notice)
+                    .pumText(.caption).foregroundStyle(PumColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, PumTokens.Size.screenPad)
         .padding(.top, PumTokens.Space.s12)

@@ -34,6 +34,8 @@ enum DevSeed {
             case "solo-20b": .registerBasic
             case "solo-20c": .registerTerms
             case "solo-20d": .registerContract
+            case "solo-19a": .wageYearTransition()
+            case "solo-19b": .wageYearTransition(opensSheet: true)
             case "solo-20g": .workClosing
             case "solo-1m": .payslip("\(employee)")
             case "solo-20h": .payslipSend

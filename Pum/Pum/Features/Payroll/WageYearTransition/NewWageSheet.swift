@@ -30,11 +30,13 @@ struct NewWageSheet: View {
             wageCard
             summaryCard
             buttons
-            Text(NewWageSheetState.footerNotice)
-                .pumText(.caption).foregroundStyle(PumColor.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
+            if state.showsContract {
+                Text(NewWageSheetState.footerNotice)
+                    .pumText(.caption).foregroundStyle(PumColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
         }
         .padding(.horizontal, PumTokens.Size.screenPad)
         // 원문 아래 34는 홈 막대 안전 영역(시트 판이 따로 더함)
@@ -95,7 +97,7 @@ struct NewWageSheet: View {
             PumAvatar(name: e.name, colorIndex: e.colorIndex, size: avatarSize)
             VStack(alignment: .leading, spacing: PumTokens.Space.s2) {
                 Text(e.name).pumText(.callout, weight: .semibold).foregroundStyle(PumColor.textPrimary)
-                Text("지금 \(WageYearTransitionState.won(e.currentWage))").pumText(.caption).foregroundStyle(PumColor.textSecondary)
+                Text("지금 \(e.amountText)").pumText(.caption).foregroundStyle(PumColor.textSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -148,9 +150,11 @@ struct NewWageSheet: View {
 
     private var summaryCard: some View {
         PumCard {
-            summaryRow(title: NewWageSheetState.costTitle, detail: NewWageSheetState.costDetail, value: state.costValue)
-            Divider().overlay(PumColor.borderHairline)
-            summaryRow(title: NewWageSheetState.contractTitle, detail: NewWageSheetState.contractDetail, value: state.contractValue)
+            summaryRow(title: NewWageSheetState.costTitle, detail: state.costDetail, value: state.costValue)
+            if state.showsContract {
+                Divider().overlay(PumColor.borderHairline)
+                summaryRow(title: NewWageSheetState.contractTitle, detail: NewWageSheetState.contractDetail, value: state.contractValue)
+            }
         }
     }
 
@@ -176,7 +180,7 @@ struct NewWageSheet: View {
     private var buttons: some View {
         let cancel = PumButton(title: NewWageSheetState.cancelTitle, kind: .outlineLight, action: onCancel)
             .disabled(isSending)
-        let send = PumButton(title: state.sendTitle, isLoading: isSending, loadingTitle: NewWageSheetState.sendingTitle, action: onSend)
+        let send = PumButton(title: state.sendTitle, isLoading: isSending, loadingTitle: state.sendingTitle, action: onSend)
             .disabled(!state.canSend(draft) || isSent)
             .accessibilityHint(Text(state.canSend(draft) ? "" : NewWageSheetState.belowMinimumHint))
         return Group {

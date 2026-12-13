@@ -16,6 +16,8 @@ struct StaffListView: View {
     var onCall: (StaffMember) -> Void = { _ in }
     var onSetCondition: (StaffMember) -> Void = { _ in }
     var onAdd: () -> Void = {}
+    var notice: StaffListNotice?
+    var onNotice: () -> Void = {}
     @State private var tab = "store"
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var avatar = StaffListLayout.avatar
@@ -26,6 +28,7 @@ struct StaffListView: View {
             VStack(alignment: .leading, spacing: PumTokens.Space.s14) { // 원문 블록 사이 14
                 header
                 summary
+                if let notice { noticeCard(notice) }
                 listCard
             }
             .padding(.horizontal, PumTokens.Size.screenPad)
@@ -89,6 +92,36 @@ struct StaffListView: View {
             .pumText(.footnote, weight: .regular)
         if !roster.isSolo {
             Text(roster.breakdownText).pumText(.footnote, weight: .regular).foregroundStyle(PumColor.textSecondary)
+        }
+    }
+
+    // MARK: 알림 줄
+
+    private func noticeCard(_ notice: StaffListNotice) -> some View {
+        PumCard {
+            Button(action: onNotice) {
+                HStack(spacing: PumTokens.Space.s12) {
+                    PumCountTile(count: notice.count, size: avatar)
+                    VStack(alignment: .leading, spacing: PumTokens.Space.s2) {
+                        Text(notice.title).pumText(.callout).foregroundStyle(PumColor.textPrimary)
+                        Text(notice.detail).pumText(.caption).foregroundStyle(PumColor.textSecondary)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .pumText(.footnote, weight: .semibold)
+                        .foregroundStyle(PumColor.textDisabled)
+                        .accessibilityHidden(true)
+                }
+                .padding(.vertical, PumTokens.Size.rowPadY)
+                .padding(.horizontal, PumTokens.Size.rowPadX)
+                .frame(minHeight: PumTokens.Size.tapMin)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text("연도 전환으로 이동"))
         }
     }
 
