@@ -47,6 +47,11 @@ final class Employee {
         dayKey >= hireDayKey && (leaveDayKey.map { dayKey <= $0 } ?? true)
     }
 
+    /// 그 날짜가 든 달을 근무 마감했는지
+    func isPayrollClosed(on dayKey: Int) -> Bool {
+        workplace?.isPayrollClosed(year: SeoulDayKey.year(dayKey), month: SeoulDayKey.month(dayKey)) ?? false
+    }
+
     /// 그 날짜에 적용되는 근로조건(적용 시작일이 그 날짜 이전인 것 중 가장 늦은 것, 같으면 나중에 만든 것).
     func terms(on dayKey: Int) -> WorkTerms? {
         WorkTermsPicker.pick(termsInCreationOrder, on: dayKey) { $0.effectiveFromDayKey }
