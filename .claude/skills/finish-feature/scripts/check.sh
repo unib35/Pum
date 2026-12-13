@@ -14,7 +14,7 @@ bad()  { echo "FAIL $*"; fail=1; }
 
 # 1. 브랜치
 br=$(git rev-parse --abbrev-ref HEAD)
-if [ "$br" = main ]; then bad "main 브랜치다 — 작업 브랜치에서 실행"
+if [ "$br" = main ]; then warn "main 브랜치 — 직접 push 예외(git.md)일 때만. PR 흐름이면 작업 브랜치에서 실행"
 elif echo "$br" | grep -Eq '^(feat|fix)/[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$'; then ok "브랜치 $br"
 elif echo "$br" | grep -Eq '^(docs|chore)/[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$'; then warn "브랜치 $br (docs/chore는 제안 형식)"
 else bad "브랜치 이름 형식 아님: $br (feat|fix/<issue>-<slug>)"; fi
