@@ -1,6 +1,6 @@
 # Git 규칙 — GitHub Flow
 
-저장소: https://github.com/unib35/Pum (public) · 기본 브랜치 `main`
+저장소: https://github.com/unib35/Pum (public) · 기본 브랜치 `main` · 설정: `.claude/project.sh`(`GIT_STRATEGY=github-flow`)
 
 ## 흐름
 
@@ -17,6 +17,7 @@
 
 ### main 직접 push (1인 개발 기간 예외 · 2026-10-12 사용자 결정)
 
+`.claude/project.sh`의 `DIRECT_PUSH=1`일 때만 쓴다(지금 1).
 속도가 우선인 작은 작업은 브랜치 · PR 없이 `main`에 커밋하고 바로 push해도 된다. 조건:
 
 - push 전에 `check.sh`(커밋 형식 · 비밀값)와 바뀐 영역의 `verify.sh`가 통과해야 한다. 실패하면 push하지 않는다. public 저장소라 push하면 바로 공개된다.
@@ -80,6 +81,11 @@ Closes #12
 - `git reset --hard`, `git clean -fd` 등으로 다른 사람(또는 아직 커밋하지 않은) 변경을 지우지 않는다.
 - 비밀값을 커밋하지 않는다. `.env`는 `.gitignore`에 있고, 필요한 변수 이름만 `.env.example`에 적는다.
 - 실수로 비밀값을 커밋했다면: **커밋을 지우는 것보다 먼저 그 값을 폐기·재발급**한다. 이 저장소는 public이라 push된 순간 노출된 것으로 본다. 이력 정리는 그다음, 사용자 확인 후.
+
+## 검증과 병합
+
+- `verify.sh`의 종료 코드를 확인한 **뒤에만** PR 생성 · 병합한다. `verify …; gh pr merge …`처럼 `;`로 잇지 않는다. 이을 거면 `&&`.
+- CI가 돌리지 않는 검사(iOS 빌드 · 테스트)는 로컬 결과를 PR 본문에 붙인다.
 
 ## 보호 설정
 

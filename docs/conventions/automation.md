@@ -4,8 +4,13 @@
 
 | 구성 | 파일 | 상태 |
 |---|---|---|
+| 설정 한 곳 | `.claude/project.sh` (공통 함수 `.claude/lib.sh`) | 사용 중 — 저장소 · 브랜치 규칙 · 커밋 언어 · 연결 ID · 경로→영역 · 영역별 검증 함수 |
 | `/start-feature` 스킬 | `.claude/skills/start-feature/` | 사용 중 |
 | `/finish-feature` 스킬 | `.claude/skills/finish-feature/` | 사용 중 |
+| `/design-sync` 스킬 | `.claude/skills/design-sync/` | 사용 중 — 디자인 원문 변경을 etag로 찾아 문서 갱신(읽기 전용) |
+| `/autopilot` 스킬 | `.claude/skills/autopilot/` | 템플릿에서 추가 — 맡긴 동안 이슈를 차례로 처리, 결정이 필요한 일은 멈추고 기록 |
+| `/project-setup` 스킬 | `.claude/skills/project-setup/` | 템플릿에서 추가 — 새 프로젝트 첫 설정용(Pum은 채워져 있어 쓸 일 없음) |
+| 이슈 양식 · 라벨 | `.github/ISSUE_TEMPLATE/` · `.github/labels.txt` · `project-setup/scripts/labels.sh` | 템플릿에서 추가 — 라벨 생성은 실행 전 승인 |
 | SessionStart hook | `.claude/hooks/session-start.sh`, `.claude/settings.json` | 사용 중 |
 | GitHub MCP | — | 설치 안 함(`gh`로 충분) |
 | 디자인 MCP `claude_design` | 사용자 로컬 설정(`~/.claude.json`, 이 프로젝트 한정) | 기존 · 읽기 전용 규칙 |
@@ -35,7 +40,13 @@
 | 하지 않는 것 | 머지, `--force`, 커밋 고쳐 쓰기(승인 없이) |
 | 직접 실행 | `sh .claude/skills/finish-feature/scripts/check.sh` · `sh .claude/skills/finish-feature/scripts/verify.sh ios tokens` |
 
-`verify.sh` 영역: `ios`(PumTests, 약 3–4분) · `ios-ui`(UI 테스트 포함) · `tokens`(테스트 + 생성물 최신 확인) · `claude`(`.claude/` 스크립트 문법 · settings.json 형식 · hook 출력, 1초 미만) · 나머지는 SKIP(테스트 명령 미정). 시뮬레이터는 `PUM_SIM`(기본 `iPhone 17`). 병렬 테스트는 끈다 — 켜면 시뮬레이터 복제 실패(`Failed to clone device`)가 났다(2026-10-12).
+`verify.sh` 영역은 `.claude/project.sh`의 `AREAS`(경로 → 영역)와 `verify_<영역>` 함수로 정한다(영역 이름의 `-`는 함수 이름에서 `_`, 예: `ios-ui` → `verify_ios_ui`). 지금 영역: `ios`(PumTests, 약 3–4분) · `ios-ui`(UI 테스트 포함) · `tokens`(테스트 + 생성물 최신 확인) · `claude`(`.claude/` 스크립트 문법 · settings.json 형식 · hook 출력, 1초 미만) · 나머지는 SKIP(테스트 명령 미정). 시뮬레이터는 `PUM_SIM`(기본 `iPhone 17`). 병렬 테스트는 끈다 — 켜면 시뮬레이터 복제 실패(`Failed to clone device`)가 났다(2026-10-12).
+
+### 검증 영역 추가 · 아키텍처 검사
+
+`.claude/project.sh`에서 ① `AREAS`에 `^apps/web/   web` 같은 줄 추가 ② `verify_web() { … }` 함수 추가 ③ `verify.sh web`으로 실제 실행해 PASS 확인. 없는 명령을 성공 처리하지 않는다.
+
+`/finish-feature`는 `verify.sh <영역> arch`를 돌린다. Pum은 아직 `verify_arch`가 없어 arch는 SKIP으로 나온다. 붙이려면 `.claude/presets/architecture/clean-apple-swiftui.md`의 검사를 Pum 구조(`docs/conventions/architecture.md`)에 맞춰 고친 뒤 추가한다(검사를 지워서 통과시키지 않는다).
 
 ## SessionStart hook
 

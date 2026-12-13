@@ -24,3 +24,5 @@ node_modules/
 
 # Claude Code worktree (에이전트 · -w)
 .claude/worktrees/
+# 빌드 산출물(packages/design-tokens/dist/는 커밋하는 생성물이라 dist/는 넣지 않는다)
+build/
