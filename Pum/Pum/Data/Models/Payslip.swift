@@ -29,6 +29,9 @@ final class Payslip {
     /// 근무일 수 · 인정 근무(분) — 명세서 근무 요약용
     var workDays: Int = 0
     var workedMinutes: Int = 0
+    /// 확정할 때의 사업장 이름 · 지급일(#500). 예전 명세서는 비어 있다("" · 0).
+    var workplaceName: String = ""
+    var payDayKey: Int = 0
     var createdAt: Date = Date.now
 
     var employee: Employee?
