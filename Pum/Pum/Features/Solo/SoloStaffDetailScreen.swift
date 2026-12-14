@@ -2,12 +2,14 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// 20e · 20f — 직원 한 명의 이번 달 근무. 열 때 근로조건대로 이번 달을 채우고, 날짜를 눌러 고친다.
+/// 20e · 20f — 직원 한 명의 한 달 근무(기본 이번 달). 열 때 근로조건대로 이번 달을 채우고, 날짜를 눌러 고친다.
 struct SoloStaffDetailScreen: View {
     let router: AppRouter
     let employeeID: PersistentIdentifier
     /// 있으면 그날이 있는 달을 보이고 그날 시트를 연다
     var focusDayKey: Int? = nil
+    /// 있으면 그날이 있는 달을 보인다(시트는 열지 않음)
+    var monthKey: Int? = nil
     @Environment(\.modelContext) private var context
     @State private var sheet: DayFixState?
     @State private var requestedDayID: String?
@@ -16,7 +18,7 @@ struct SoloStaffDetailScreen: View {
     @State private var showingPhotos = false
 
     private var today: Int { SeoulDayKey.from(.now) }
-    private var shownMonth: Int { focusDayKey ?? today }
+    private var shownMonth: Int { focusDayKey ?? monthKey ?? today }
 
     var body: some View {
         if let employee = context.model(for: employeeID) as? Employee, employee.modelContext != nil {

@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-// MVP 급여 탭(DEC-032 · DEC-033): 1u 그 달 월급 → 20g 근무 마감 → 1m 명세서.
+// MVP 급여 탭(DEC-032 · DEC-033 · DEC-040): 1u 그 달 월급 → 1ba 계산 내역 → 1m 명세서, 1u → 20g 근무 마감.
 // 마감 전에는 저장된 근무로 바로 계산해 보여 주고, 마감하면 확정 명세서(스냅숏)를 보여 준다.
 
 /// 급여 탭이 보고 있는 달 — 탭 안 화면들이 함께 쓴다
@@ -43,7 +43,7 @@ struct SoloPayrollScreen: View {
         OwnerPayrollView(
             record: record,
             onPickMonth: { pickingMonth = true },
-            onEmployee: { e in router.navigate(.solo(.payslip(e.id))) },
+            onEmployee: { e in router.navigate(.solo(.payrollBreakdown(e.id))) },
             onConfirm: { router.navigate(.solo(.workClosing)) },
             onSendPayslips: { router.navigate(.solo(.payslipSend)) })
         .task(id: "\(selected.year)-\(selected.month)") {
@@ -242,34 +242,49 @@ enum SoloPayroll {
         payslipWithTrace(workplace, employeeID: employeeID, year: year, month: month, context: context)?.record
     }
 
+    /// 그 달 한 사람의 명세서 값 — 마감했으면 확정 명세서(스냅숏), 아니면 지금 계산
+    struct Slip {
+        let name: String
+        let draft: PayslipDraft
+        let isClosed: Bool
+        /// 확정할 때 저장한 사업장 이름 · 지급일(#500). 마감 전이나 예전 명세서는 nil
+        var workplaceName: String?
+        var payDayKey: Int?
+        var closedAt: Date?
+    }
+
+    static func slip(_ workplace: Workplace, employeeID: String, year: Int, month: Int, context: ModelContext) -> Slip? {
+        if let closed = closedMonth(workplace, year: year, month: month, context: context) {
+            return (closed.payslips ?? [])
+                .first { ($0.employee.map { "\($0.persistentModelID)" } ?? $0.employeeName) == employeeID }
+                .map { slip in
+                    Slip(name: slip.employeeName,
+                         draft: PayslipDraft(payItems: slip.payItems, deductionItems: slip.deductionItems,
+                                             grossPay: slip.grossPay, totalDeduction: slip.totalDeduction,
+                                             netPay: slip.netPay, traceLines: slip.traceLines,
+                                             workDays: slip.workDays, workedMinutes: slip.workedMinutes),
+                         isClosed: true,
+                         workplaceName: slip.workplaceName.isEmpty ? nil : slip.workplaceName,
+                         payDayKey: slip.payDayKey == 0 ? nil : slip.payDayKey,
+                         closedAt: closed.closedAt)
+                }
+        }
+        return ((try? useCase(context).calculate(workplace, year: year, month: month, fill: false)) ?? [])
+            .first { "\($0.employee.persistentModelID)" == employeeID }
+            .map { Slip(name: $0.employee.name, draft: MonthlyPayrollUseCase.draft($0), isClosed: false) }
+    }
+
     /// 명세서 + 계산 근거(PDF용)
     static func payslipWithTrace(_ workplace: Workplace, employeeID: String, year: Int, month: Int,
                                  context: ModelContext) -> (record: PayslipRecord, trace: [String])? {
-        let draft: (name: String, draft: PayslipDraft, workplaceName: String?, payDayKey: Int?)?
-        let closed = closedMonth(workplace, year: year, month: month, context: context)
-        if let closed {
-            draft = (closed.payslips ?? [])
-                .first { ($0.employee.map { "\($0.persistentModelID)" } ?? $0.employeeName) == employeeID }
-                .map { slip in
-                    (slip.employeeName, PayslipDraft(payItems: slip.payItems, deductionItems: slip.deductionItems,
-                                                     grossPay: slip.grossPay, totalDeduction: slip.totalDeduction,
-                                                     netPay: slip.netPay, traceLines: slip.traceLines,
-                                                     workDays: slip.workDays, workedMinutes: slip.workedMinutes),
-                     slip.workplaceName.isEmpty ? nil : slip.workplaceName, slip.payDayKey == 0 ? nil : slip.payDayKey)
-                }
-        } else {
-            draft = ((try? useCase(context).calculate(workplace, year: year, month: month, fill: false)) ?? [])
-                .first { "\($0.employee.persistentModelID)" == employeeID }
-                .map { ($0.employee.name, MonthlyPayrollUseCase.draft($0), nil, nil) }
-        }
-        guard let draft else { return nil }
-        let payDay = draft.payDayKey ?? workplace.payDayKey(year: year, month: month)
-        let d = draft.draft
+        guard let slip = slip(workplace, employeeID: employeeID, year: year, month: month, context: context) else { return nil }
+        let payDay = slip.payDayKey ?? workplace.payDayKey(year: year, month: month)
+        let d = slip.draft
         return (PayslipRecord(
-            monthTitle: "\(year)년 \(month)월", workplaceName: draft.workplaceName ?? workplace.name, employeeName: draft.name,
+            monthTitle: "\(year)년 \(month)월", workplaceName: slip.workplaceName ?? workplace.name, employeeName: slip.name,
             payDateText: String(format: "%d.%02d.%02d", SeoulDayKey.year(payDay), SeoulDayKey.month(payDay), SeoulDayKey.day(payDay)),
             workSummary: "\(d.workDays)일 \u{00B7} \(hoursText(d.workedMinutes))",
-            statusText: closed == nil ? "마감 전" : "확정",
+            statusText: slip.isClosed ? "확정" : "마감 전",
             earnings: d.payItems.enumerated().map { PayslipLine(id: "p\($0.offset)", label: $0.element.name, amount: $0.element.amount) },
             deductions: d.deductionItems.enumerated().map { PayslipLine(id: "d\($0.offset)", label: $0.element.name, amount: $0.element.amount) },
             grossTotal: d.grossPay, deductionTotal: d.totalDeduction, netPay: d.netPay, isSolo: true), d.traceLines)
