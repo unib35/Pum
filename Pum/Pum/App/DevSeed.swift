@@ -37,6 +37,7 @@ enum DevSeed {
             case "solo-19a": .wageYearTransition()
             case "solo-19b": .wageYearTransition(opensSheet: true)
             case "solo-20g": .workClosing
+            case "solo-1ba": .payrollBreakdown("\(employee)")
             case "solo-1m": .payslip("\(employee)")
             case "solo-20h": .payslipSend
             default: nil

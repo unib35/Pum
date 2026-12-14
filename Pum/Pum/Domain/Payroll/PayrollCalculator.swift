@@ -11,6 +11,9 @@ nonisolated enum PayrollCalculator {
     /// 월급제 통상시급 환산 시간(주 40시간 + 주휴 8시간 기준 월 209시간)
     static let monthlyStandardHours = 209
 
+    /// 주 소정근로가 15시간 미만일 때 계산 근거에 남는 말(1bc가 이 말로 「대상 아님」 줄을 만든다)
+    static let underWeeklyThresholdNote = "15시간 미만이라 주휴수당 없음"
+
     static func calculate(_ input: PayrollInput) -> PayrollResult {
         let period = input.period
         let terms = input.terms
@@ -104,7 +107,7 @@ nonisolated enum PayrollCalculator {
         case .hourly(let rate):
             let weekly = terms.weeklyScheduledMinutes
             if weekly < weeklyHolidayThresholdMinutes {
-                add(.note, "주 소정근로 \(PayrollText.duration(weekly)) — 15시간 미만이라 주휴수당 없음")
+                add(.note, "주 소정근로 \(PayrollText.duration(weekly)) — \(underWeeklyThresholdNote)")
             } else {
                 var cappedSum = 0
                 var hasPartialWeek = false
