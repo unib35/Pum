@@ -163,8 +163,9 @@ struct WageYearTransitionUseCaseTests {
         try useCase(store).prepare(workplace, year: 2026, month: 11)
         let days = try store.count(WorkDay.self)
         // 2026년 11월: 평일 21일 × 8시간 + 주휴 5주 × 8시간 = 208시간
-        let delta = try useCase(store).costDelta(workplace, amounts: [id(employee): 10_700], year: 2026, month: 11)
-        #expect(delta == (10_700 - 10_320) * 208)
+        let before = try useCase(store).grossPay(workplace, year: 2026, month: 11)
+        let after = try useCase(store).grossPay(workplace, amounts: [id(employee): 10_700], year: 2026, month: 11)
+        #expect(after - before == (10_700 - 10_320) * 208)
         #expect(try store.count(WorkDay.self) == days) // 입력마다 다시 계산해도 저장소는 그대로
     }
 
@@ -175,7 +176,22 @@ struct WageYearTransitionUseCaseTests {
                                                workWeekdays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1080,
                                                breakMinutes: 60), to: employee)
         try useCase(store).prepare(workplace, year: 2026, month: 11)
-        let delta = try useCase(store).costDelta(workplace, amounts: [id(employee): 2_236_300], year: 2026, month: 11)
-        #expect(delta == 36_300)
+        let before = try useCase(store).grossPay(workplace, year: 2026, month: 11)
+        let after = try useCase(store).grossPay(workplace, amounts: [id(employee): 2_236_300], year: 2026, month: 11)
+        #expect(after - before == 36_300)
+    }
+
+    /// 0원으로 보이면 「오르지 않는다」로 읽힌다(#531)
+    @Test func 인건비를_계산할_수_없으면_예상_줄을_보이지_않는다() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee()
+        _ = try store.employees.create(in: workplace, name: "이두리", phone: nil, birthDayKey: nil,
+                                       hireDayKey: 20260101, colorIndex: 1, memo: "") // 근로조건 없음
+        #expect(throws: MonthlyPayrollUseCase.Failure.missingTerms) {
+            try useCase(store).grossPay(workplace, year: 2026, month: 11)
+        }
+        let plan = SoloWageTransition.plan([employee], year: 2027)
+        #expect(SoloWageTransition.sheetState(plan, costDelta: nil, costMonth: 11).costValue == nil)
+        #expect(SoloWageTransition.sheetState(plan, costDelta: 0, costMonth: 11).costValue == "0원")
     }
 }

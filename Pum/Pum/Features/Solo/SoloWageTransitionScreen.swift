@@ -9,7 +9,9 @@ struct SoloWageTransitionScreen: View {
     @Query(sort: \Workplace.createdAt) private var workplaces: [Workplace]
     /// 연 순간의 분류 — 저장하는 동안 목록이 바뀌지 않게 한 번만 만든다
     @State private var plan: SoloWageTransition.Plan?
-    @State private var costDelta = 0
+    /// 지난달 지급 합계(지금 금액). 읽지 못하면 nil — 인건비 예상을 보이지 않는다(#531)
+    @State private var currentCost: Int?
+    @State private var costDelta: Int?
     @State private var saveFailed = false
 
     private let today = SeoulDayKey.from(.now)
@@ -59,15 +61,19 @@ struct SoloWageTransitionScreen: View {
         let employees = (workplace.employees ?? []).sorted { $0.createdAt < $1.createdAt }
         let loaded = SoloWageTransition.plan(employees, year: SoloWageTransition.targetYear(today: today))
         plan = loaded
-        try? useCase.prepare(workplace, year: lastMonth.year, month: lastMonth.month) // 못 채우면 기록된 근무로만 예상한다
+        currentCost = try? readCurrentCost(workplace)
         updateCost(workplace, amounts: SoloWageTransition.initialAmounts(loaded))
     }
 
-    /// 계산하지 못하면 앞 예상값을 그대로 둔다
+    private func readCurrentCost(_ workplace: Workplace) throws -> Int {
+        try useCase.prepare(workplace, year: lastMonth.year, month: lastMonth.month)
+        return try useCase.grossPay(workplace, year: lastMonth.year, month: lastMonth.month)
+    }
+
     private func updateCost(_ workplace: Workplace, amounts: [String: Int]) {
-        if let delta = try? useCase.costDelta(workplace, amounts: amounts, year: lastMonth.year, month: lastMonth.month) {
-            costDelta = delta
-        }
+        guard let currentCost else { return }
+        let newCost = try? useCase.grossPay(workplace, amounts: amounts, year: lastMonth.year, month: lastMonth.month)
+        costDelta = newCost.map { $0 - currentCost }
     }
 
     private func save(_ workplace: Workplace, _ inputs: [NewWageInput], year: Int) -> Bool {

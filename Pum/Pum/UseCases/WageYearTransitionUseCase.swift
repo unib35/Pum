@@ -46,11 +46,10 @@ struct WageYearTransitionUseCase {
         try monthly.prepare(workplace, year: year, month: month)
     }
 
-    /// 그 달 근무를 새 금액으로 다시 계산했을 때 늘어나는 지급 합계(주휴 포함, 원). 저장소는 바꾸지 않는다
-    func costDelta(_ workplace: Workplace, amounts: [String: Int], year: Int, month: Int) throws -> Int {
-        let before = try monthly.calculate(workplace, year: year, month: month, fill: false)
-        let after = try monthly.calculate(workplace, year: year, month: month, fill: false, amounts: amounts)
-        return after.map(\.result.grossPay).reduce(0, +) - before.map(\.result.grossPay).reduce(0, +)
+    /// 그 달 지급 합계(주휴 포함, 원). `amounts`가 있으면 그 금액으로 다시 계산한다. 저장소는 바꾸지 않는다
+    func grossPay(_ workplace: Workplace, amounts: [String: Int] = [:], year: Int, month: Int) throws -> Int {
+        try monthly.calculate(workplace, year: year, month: month, fill: false, amounts: amounts)
+            .reduce(0) { $0 + $1.result.grossPay }
     }
 
     private var monthly: MonthlyPayrollUseCase {
