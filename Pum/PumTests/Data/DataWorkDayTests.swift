@@ -140,6 +140,25 @@ struct DataWorkDayRepositoryTests {
         #expect(all.count == 27)
         #expect(all.allSatisfy { SeoulDayKey.month($0.dayKey) == 10 && $0.employee?.name != "박다른" })
     }
+
+    @Test func 직원_근무_조회는_그_직원_것만_저장_전_것까지() throws {
+        let store = try DataTestStore()
+        let (workplace, first) = try store.makeEmployee(name: "김하나")
+        let second = try store.employees.create(in: workplace, name: "이두리", phone: nil, birthDayKey: nil,
+                                                hireDayKey: 20260101, colorIndex: 1, memo: "")
+        try store.workDays.markAbsent(first, on: 20261006, reason: "", at: .now)
+        try store.workDays.markAbsent(second, on: 20261006, reason: "", at: .now)
+        try store.workDays.markAbsent(second, on: 20261101, reason: "", at: .now) // 다른 달
+
+        try store.workDays.inTransaction { // 저장하기 전에도 보인다
+            try store.workDays.markAbsent(second, on: 20261005, reason: "", at: .now)
+            #expect(try store.workDays.days(of: second, year: 2026, month: 10).map(\.dayKey) == [20261005, 20261006])
+            #expect(try store.workDays.day(of: second, on: 20261005) != nil)
+            #expect(try store.workDays.day(of: first, on: 20261005) == nil)
+        }
+        #expect(try store.workDays.days(of: first, year: 2026, month: 10).map(\.dayKey) == [20261006])
+        #expect(try store.workDays.days(in: workplace, year: 2026, month: 10).count == 3)
+    }
 }
 
 @MainActor

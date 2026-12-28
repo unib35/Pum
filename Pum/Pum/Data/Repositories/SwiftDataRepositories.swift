@@ -2,7 +2,8 @@ import Foundation
 import SwiftData
 
 // SwiftData 구현. 바꿀 때마다 바로 저장한다(앱이 꺼져도 기록이 남게). 업무 단위로 묶은 쓰기는 끝에서 한 번 저장한다.
-// 관계 조건은 #Predicate 대신 날짜 범위로 가져온 뒤 메모리에서 거른다(MVP 규모 · Optional 관계 조건의 불안정 회피).
+// 직원 한 명의 근무는 직원 조건으로 읽는다(전체를 읽고 거르면 직원 수의 제곱으로 느려진다, #527).
+// 그 밖의 관계 조건은 날짜 범위로 가져온 뒤 메모리에서 거른다.
 
 /// 저장소들은 같은 context를 나눠 쓰므로, 묶음 중인지는 context마다 기억한다(#501).
 enum SwiftDataTransaction {
@@ -187,10 +188,19 @@ final class SwiftDataWorkDayRepository: WorkDayRepository {
         return try context.fetch(descriptor)
     }
 
-    func days(of employee: Employee, year: Int, month: Int) throws -> [WorkDay] {
+    private func fetch(of employee: Employee, in range: ClosedRange<Int>) throws -> [WorkDay] {
         let id = employee.persistentModelID
-        return try fetch(in: SeoulDayKey.monthRange(year: year, month: month))
-            .filter { $0.employee?.persistentModelID == id }
+        let lower = range.lowerBound
+        let upper = range.upperBound
+        let descriptor = FetchDescriptor<WorkDay>(
+            predicate: #Predicate { $0.dayKey >= lower && $0.dayKey <= upper && $0.employee?.persistentModelID == id },
+            sortBy: [SortDescriptor(\.dayKey)]
+        )
+        return try context.fetch(descriptor)
+    }
+
+    func days(of employee: Employee, year: Int, month: Int) throws -> [WorkDay] {
+        try fetch(of: employee, in: SeoulDayKey.monthRange(year: year, month: month))
     }
 
     func days(in workplace: Workplace, year: Int, month: Int) throws -> [WorkDay] {
@@ -200,8 +210,7 @@ final class SwiftDataWorkDayRepository: WorkDayRepository {
     }
 
     func day(of employee: Employee, on dayKey: Int) throws -> WorkDay? {
-        let id = employee.persistentModelID
-        return try fetch(in: dayKey...dayKey).first { $0.employee?.persistentModelID == id }
+        try fetch(of: employee, in: dayKey...dayKey).first
     }
 
     @discardableResult
