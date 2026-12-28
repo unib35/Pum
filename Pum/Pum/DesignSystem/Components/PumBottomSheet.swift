@@ -24,6 +24,12 @@ extension View {
     }
 }
 
+/// 시트가 열려 있는지 바깥에 알린다 — 탭 바는 화면 밖(AppShell)에 있어 막이 덮지 못한다
+nonisolated struct PumBottomSheetOpenKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
 private struct PumBottomSheetModifier<Sheet: View>: ViewModifier {
     @Binding var isPresented: Bool
     let onDismiss: () -> Void
@@ -55,6 +61,7 @@ private struct PumBottomSheetModifier<Sheet: View>: ViewModifier {
             }
         }
         .animation(PumMotion.respecting(reduceMotion, PumMotion.sheet), value: isPresented) // M3
+        .transformPreference(PumBottomSheetOpenKey.self) { $0 = $0 || isPresented }
     }
 
     private func dismiss() {
