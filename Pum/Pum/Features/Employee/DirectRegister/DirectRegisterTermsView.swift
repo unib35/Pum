@@ -15,7 +15,8 @@ struct DirectRegisterTermsView: View {
     @ScaledMetric(relativeTo: .caption) private var chipSize = PumTimePickerStyle.weekdayChip
 
     var onBack: () -> Void
-    var onEditHours: () -> Void
+    /// 화면에서 고른 요일을 함께 넘긴다
+    var onEditHours: (Set<Int>) -> Void
     var onPickPayday: () -> Void
     var onPickDeduction: () -> Void
     var onAddAccount: () -> Void
@@ -29,7 +30,7 @@ struct DirectRegisterTermsView: View {
 
     init(state: DirectRegisterTermsState,
          onBack: @escaping () -> Void = {},
-         onEditHours: @escaping () -> Void = {},
+         onEditHours: @escaping (Set<Int>) -> Void = { _ in },
          onPickPayday: @escaping () -> Void = {},
          onPickDeduction: @escaping () -> Void = {},
          onAddAccount: @escaping () -> Void = {},
@@ -73,10 +74,10 @@ struct DirectRegisterTermsView: View {
         }
         .background(PumColor.bgApp)
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
-        .onChange(of: state.initialDraft) { _, new in
+        .onChange(of: state.initialDraft) { old, new in
             guard !isSending else { return }
             if !touchedWage { draft.hourlyWage = new.hourlyWage }
-            if !touchedDays { draft.weekdays = new.weekdays }
+            if !touchedDays || new.weekdays != old.weekdays { draft.weekdays = new.weekdays } // 27h 시트에서 고른 요일
             if !touchedWage { draft.isMonthly = new.isMonthly }
         }
     }
@@ -251,7 +252,7 @@ struct DirectRegisterTermsView: View {
         PumCard {
             Button {
                 wageFocused = false
-                onEditHours()
+                onEditHours(draft.weekdays)
             } label: {
                 HStack(spacing: PumTokens.Space.s8) {
                     VStack(alignment: .leading, spacing: PumTokens.Space.s2) {

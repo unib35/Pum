@@ -21,6 +21,18 @@ final class SoloRegisterFlow {
     var photos: [Photo] = []
     /// 고른 사진 중 불러오지 못한 것이 있다. 알림을 확인하면 끈다
     var photoLoadFailed = false
+    /// 27h 시트가 한 번에 고치는 요일 · 시간
+    var schedule: WorkSchedule {
+        get {
+            WorkSchedule(weekdays: weekdays, startMinute: hours.startMinutes, endMinute: hours.endMinutes,
+                         breakMinutes: hours.breakMinutes)
+        }
+        set {
+            weekdays = newValue.weekdays
+            hours = PumTimeRangeValue(startMinutes: newValue.startMinute, endMinutes: newValue.endMinute,
+                                      breakMinutes: newValue.breakMinutes)
+        }
+    }
     /// 등록 한 번을 가리킨다. 비우면 바뀌어, 그 전에 시작한 사진 불러오기는 붙지 않는다(#502).
     @ObservationIgnored private var session = UUID()
     @ObservationIgnored private var photoLoading: Task<Void, Never>?

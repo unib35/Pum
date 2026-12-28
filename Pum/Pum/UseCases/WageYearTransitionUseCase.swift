@@ -25,13 +25,18 @@ struct WageYearTransitionUseCase {
             throw Failure.belowMinimum(employeeID: "\(below.0.persistentModelID)")
         }
         try employees.inTransaction { // 모두 바뀌거나 아무도 바뀌지 않는다(#501)
-            for (employee, terms, amount) in changes {
-                try employees.addTerms(WorkTerms(
-                    effectiveFromDayKey: SoloWageTransition.startDay(of: employee, year: year),
-                    wageType: terms.wageType, amount: amount,
-                    workWeekdays: terms.workWeekdays, startMinute: terms.startMinute, endMinute: terms.endMinute,
-                    breakMinutes: terms.breakMinutes, weeklyHolidayWeekday: terms.weeklyHolidayWeekday,
-                    createdAt: now()), to: employee)
+            for (employee, old, amount) in changes {
+                let start = SoloWageTransition.startDay(of: employee, year: year)
+                // 뒤에 시작하기로 한 요일 · 시간(27h)도 옛 금액이면 같이 올린다 — 그날 옛 금액으로 돌아가지 않게
+                let upcoming = ChangeWorkScheduleUseCase.upcomingTerms(of: employee, from: start)
+                    .filter { $0.dayKey == start || ($0.terms.wageType == old.wageType && $0.terms.amount == old.amount) }
+                for (dayKey, terms) in upcoming {
+                    try employees.addTerms(WorkTerms(
+                        effectiveFromDayKey: dayKey, wageType: terms.wageType, amount: amount,
+                        workWeekdays: terms.workWeekdays, startMinute: terms.startMinute, endMinute: terms.endMinute,
+                        breakMinutes: terms.breakMinutes, weeklyHolidayWeekday: terms.weeklyHolidayWeekday,
+                        createdAt: now()), to: employee)
+                }
             }
         }
     }

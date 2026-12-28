@@ -52,6 +52,7 @@ nonisolated struct AppLessStaffState: Equatable, Sendable {
     static let backTitle = "직원"
     static let badgeText = "앱 없음"
     static let ownerInputText = "사업주 입력"
+    static let scheduleTitle = "근무 요일 · 시간"
     static let fixOtherTitle = "다른 날 고치기"
     static let fixOtherDetail = "늦게 · 일찍 · 결근 · 추가 근무"
     static let contractTitle = "계약서"
@@ -68,10 +69,13 @@ nonisolated struct AppLessStaffState: Equatable, Sendable {
     let contractText: String
     /// MVP(DEC-033): 「앱 없음」 배지 · 「앱으로 초대」 줄을 숨긴다
     var isSolo = false
+    /// MVP(DEC-038) 「월–금 09–18 · 휴게 1시간」 — 없으면 줄을 숨긴다
+    var scheduleText: String?
 
     func day(_ id: String) -> AppLessWorkDay? { days.first { $0.id == id } }
 
     var sectionReadout: String { "\(sectionTitle), \(Self.ownerInputText)" }
+    var scheduleReadout: String { "\(Self.scheduleTitle), \(scheduleText ?? "")" }
     var fixOtherReadout: String { "\(Self.fixOtherTitle), \(Self.fixOtherDetail)" }
     var contractReadout: String { "\(Self.contractTitle), \(contractText)" }
     var inviteReadout: String { "\(Self.inviteTitle), \(Self.inviteDetail)" }

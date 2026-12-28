@@ -29,6 +29,7 @@ struct AppLessStaffView: View {
     var onBack: () -> Void
     /// 행 탭 — 날짜 id. 시트 값(DayFixState)을 불러오는 것은 호출자 몫
     var onEditDay: (String) -> Void
+    var onEditSchedule: () -> Void
     var onFixOtherDay: () -> Void
     var onContract: () -> Void
     var onInvite: () -> Void
@@ -47,6 +48,7 @@ struct AppLessStaffView: View {
          requestedDayID: String? = nil,
          onBack: @escaping () -> Void = {},
          onEditDay: @escaping (String) -> Void = { _ in },
+         onEditSchedule: @escaping () -> Void = {},
          onFixOtherDay: @escaping () -> Void = {},
          onContract: @escaping () -> Void = {},
          onInvite: @escaping () -> Void = {},
@@ -61,6 +63,7 @@ struct AppLessStaffView: View {
         _focusedField = State(initialValue: startsWithSheetOpen ? .start : nil) // 원문 캡처: 출근 칸이 입력 중 모양
         self.onBack = onBack
         self.onEditDay = onEditDay
+        self.onEditSchedule = onEditSchedule
         self.onFixOtherDay = onFixOtherDay
         self.onContract = onContract
         self.onInvite = onInvite
@@ -338,6 +341,11 @@ struct AppLessStaffView: View {
 
     private var actionCard: some View {
         PumCard {
+            if let scheduleText = state.scheduleText {
+                navRow(title: AppLessStaffState.scheduleTitle, detail: scheduleText,
+                       readout: state.scheduleReadout, action: onEditSchedule)
+                Divider().overlay(PumColor.borderHairline)
+            }
             navRow(title: AppLessStaffState.fixOtherTitle, detail: AppLessStaffState.fixOtherDetail,
                    readout: state.fixOtherReadout, action: onFixOtherDay)
             Divider().overlay(PumColor.borderHairline)
