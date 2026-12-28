@@ -24,6 +24,36 @@ struct PayslipDocumentTests {
         #expect(!FileManager.default.fileExists(atPath: file.url.deletingLastPathComponent().path))
     }
 
+    @Test func 확정한_뒤_시급과_공제를_바꿔도_PDF는_저장한_명세서와_같다() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee()
+        try store.workplaces.update(workplace) { $0.deduction = .business3_3 }
+        try SoloPayroll.useCase(store.context).close(workplace, year: 2026, month: 9)
+        let month = try #require(try store.payroll.findMonth(of: workplace, year: 2026, month: 9))
+        let slip = try #require(try store.payroll.payslips(in: month).first)
+
+        try store.employees.addTerms(WorkTerms(effectiveFromDayKey: 20260201, wageType: .hourly, amount: 20_000,
+                                               workWeekdays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1080,
+                                               breakMinutes: 60), to: employee)
+        try store.workplaces.update(workplace) { $0.deduction = .none }
+        let file = try #require(try SoloPayroll.pdfFile(workplace, employeeID: "\(employee.persistentModelID)",
+                                                        year: 2026, month: 9, context: store.context))
+        defer { PayslipDocument.removeFile(file.url) }
+        let text = try #require(PDFDocument(url: file.url)?.string)
+
+        #expect(!slip.payItems.isEmpty && !slip.deductionItems.isEmpty && !slip.traceLines.isEmpty)
+        for line in slip.payItems + slip.deductionItems {
+            #expect(text.contains(line.name) && text.contains(line.amount.formatted()), "\(line)")
+        }
+        for total in [slip.grossPay, slip.totalDeduction, slip.netPay] {
+            #expect(text.contains(total.formatted()), "\(total)")
+        }
+        let flat = text.filter { !$0.isWhitespace } // 긴 근거는 줄이 나뉜다
+        for trace in slip.traceLines {
+            #expect(flat.contains(trace.filter { !$0.isWhitespace }), "\(trace)")
+        }
+    }
+
     @Test func 보내기_화면은_PDF만() throws {
         let store = try DataTestStore()
         let (workplace, _) = try store.makeEmployee()
