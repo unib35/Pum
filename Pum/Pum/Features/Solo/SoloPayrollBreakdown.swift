@@ -61,17 +61,9 @@ enum SoloPayrollBreakdown {
         guard let slip = try SoloPayroll.slip(workplace, employeeID: employeeID, year: year, month: month, context: context)
         else { return nil }
         let terms = employee(workplace, id: employeeID).flatMap {
-            Self.terms(of: $0, year: year, month: month, closedAt: slip.closedAt)
+            MonthlyPayrollUseCase.terms(of: $0, year: year, month: month, closedAt: slip.closedAt)
         }
         return state(slip, year: year, month: month, terms: terms)
-    }
-
-    /// 계산에 쓴 근로조건(MonthlyPayrollUseCase.calculate와 같은 날 기준). 확정한 달은 확정 뒤에 넣은 조건을 빼고 고른다.
-    static func terms(of employee: Employee, year: Int, month: Int, closedAt: Date?) -> WorkTerms? {
-        let monthEnd = SeoulDayKey.make(year: year, month: month, day: SeoulDayKey.daysInMonth(year: year, month: month))
-        let known = employee.termsInCreationOrder.filter { terms in closedAt.map { terms.createdAt <= $0 } ?? true }
-        let pick = { (day: Int) in WorkTermsPicker.pick(known, on: day) { $0.effectiveFromDayKey } }
-        return pick(min(monthEnd, employee.leaveDayKey ?? monthEnd)) ?? pick(.max)
     }
 
     static func state(_ slip: SoloPayroll.Slip, year: Int, month: Int, terms: WorkTerms?) -> PayrollBreakdownState {

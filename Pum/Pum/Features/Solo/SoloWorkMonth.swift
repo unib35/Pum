@@ -82,7 +82,9 @@ enum SoloWorkMonth {
     }
 
     static func staffState(_ employee: Employee, year: Int, month: Int, today: Int) -> AppLessStaffState {
-        let terms = employee.terms(on: today) ?? employee.terms(on: .max)
+        let closedAt = employee.workplace?.closedPayrollMonth(year: year, month: month)?.closedAt
+        let terms = MonthlyPayrollUseCase.terms(of: employee, year: year, month: month, closedAt: closedAt)
+            ?? MonthlyPayrollUseCase.terms(of: employee, year: year, month: month) // 마감한 뒤 등록한 직원
         let range = SeoulDayKey.monthRange(year: year, month: month)
         let days = (employee.workDays ?? []).filter { range.contains($0.dayKey) }.sorted { $0.dayKey < $1.dayKey }
         let photos = employee.contractPhotos?.count ?? 0

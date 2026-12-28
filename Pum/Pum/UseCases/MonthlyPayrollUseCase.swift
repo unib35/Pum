@@ -101,10 +101,13 @@ struct MonthlyPayrollUseCase {
 
     // MARK: 입력 만들기
 
-    /// 그 달 계산에 쓰는 근로조건 — 말일(그 전에 퇴사했으면 퇴사일) 기준, 없으면 가장 나중 것
-    static func terms(of employee: Employee, year: Int, month: Int) -> WorkTerms? {
+    /// 그 달 계산에 쓰는 근로조건 — 말일(그 전에 퇴사했으면 퇴사일) 기준, 없으면 가장 나중 것.
+    /// `closedAt`이 있으면 그때까지 있던 조건 중에서 고른다(확정한 달에 쓴 조건).
+    static func terms(of employee: Employee, year: Int, month: Int, closedAt: Date? = nil) -> WorkTerms? {
         let last = SeoulDayKey.monthRange(year: year, month: month).upperBound
-        return employee.terms(on: min(last, employee.leaveDayKey ?? last)) ?? employee.terms(on: .max)
+        let known = employee.termsInCreationOrder.filter { terms in closedAt.map { terms.createdAt <= $0 } ?? true }
+        let pick = { (day: Int) in WorkTermsPicker.pick(known, on: day) { $0.effectiveFromDayKey } }
+        return pick(min(last, employee.leaveDayKey ?? last)) ?? pick(.max)
     }
 
     private func fill(_ employee: Employee, period: PayrollPeriod) throws {

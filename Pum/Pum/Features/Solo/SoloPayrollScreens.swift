@@ -243,9 +243,12 @@ enum SoloPayroll {
         switch try useCase(context).current(workplace, year: year, month: month) {
         case .closed(let closed):
             let rows = (closed.payslips ?? []).sorted { $0.createdAt < $1.createdAt }.map { slip in
-                Row(id: slip.employee.map { "\($0.persistentModelID)" } ?? slip.employeeName, name: slip.employeeName,
+                let terms = slip.employee.flatMap {
+                    MonthlyPayrollUseCase.terms(of: $0, year: year, month: month, closedAt: closed.closedAt)
+                }
+                return Row(id: slip.employee.map { "\($0.persistentModelID)" } ?? slip.employeeName, name: slip.employeeName,
                     colorIndex: slip.employee?.colorIndex ?? 0, workMinutes: slip.workedMinutes, workDays: slip.workDays,
-                    wageKindText: slip.employee?.terms(on: .max)?.wageType == .monthly ? "월급" : "시급", netPay: slip.netPay)
+                    wageKindText: terms?.wageType == .monthly ? "월급" : "시급", netPay: slip.netPay)
             }
             return (rows, true)
         case .open(let pays):

@@ -109,4 +109,42 @@ struct SoloWorkMonthTests {
         #expect(SoloWorkMonth.selectableDays(employee) == 20261031...20261120)
         #expect(SoloWorkMonth.clampedDay(20261213, for: employee) == 20261120)
     }
+
+    // MARK: 보고 있는 달의 근로조건(#521)
+
+    private func terms(_ amount: Int, from day: Int, type: WorkTerms.WageType = .hourly) -> WorkTerms {
+        WorkTerms(effectiveFromDayKey: day, wageType: type, amount: amount, workWeekdays: [1, 2, 3, 4, 5],
+                  startMinute: 540, endMinute: 1080, breakMinutes: 60)
+    }
+
+    @Test func 새해에_작년_달을_열면_작년_시급() throws {
+        let (store, employee, _) = try setUp()
+        defer { withExtendedLifetime(store) {} }
+        try store.employees.addTerms(terms(10_700, from: 20270101), to: employee)
+        let summary = { (year: Int, month: Int) in
+            SoloWorkMonth.staffState(employee, year: year, month: month, today: 20270115).summaryText
+        }
+        #expect(summary(2026, 12) == "월–금 09–18 · 10,320원")
+        #expect(summary(2027, 1) == "월–금 09–18 · 10,700원")
+        // 12월에 미리 저장해 두면 1월부터 새 시급
+        #expect(SoloWorkMonth.staffState(employee, year: 2026, month: 12, today: 20261228).summaryText.hasSuffix("10,320원"))
+        #expect(SoloWorkMonth.staffState(employee, year: 2027, month: 1, today: 20261228).summaryText.hasSuffix("10,700원"))
+    }
+
+    @Test func 확정한_달은_확정할_때_조건() throws {
+        let (store, employee, _) = try setUp()
+        let workplace = try #require(employee.workplace)
+        try SoloPayroll.useCase(store.context).close(workplace, year: 2027, month: 1)
+        try store.employees.addTerms(terms(2_500_000, from: 20270101, type: .monthly), to: employee)
+
+        let state = SoloWorkMonth.staffState(employee, year: 2027, month: 1, today: 20270215)
+        #expect(state.summaryText == "월–금 09–18 · 10,320원")
+        let row = try #require(try SoloPayroll.record(workplace, year: 2027, month: 1, context: store.context).employees.first)
+        #expect(row.wageKindText == "시급")
+        let late = try store.employees.create(in: workplace, name: "이두리", phone: nil, birthDayKey: nil,
+                                              hireDayKey: 20270115, colorIndex: 1, memo: "") // 마감한 뒤 등록
+        try store.employees.addTerms(terms(11_000, from: 20270115), to: late)
+        #expect(SoloWorkMonth.staffState(late, year: 2027, month: 1, today: 20270215).summaryText.hasSuffix("11,000원"))
+        #expect(SoloWorkMonth.staffState(employee, year: 2027, month: 2, today: 20270215).summaryText.hasSuffix("2,500,000원/월"))
+    }
 }
