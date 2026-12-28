@@ -20,7 +20,8 @@ struct PayslipDocumentTests {
         let text = pdf.string ?? ""
         #expect(text.contains("급여명세서"))
         #expect(text.contains("실지급액"))
-        try? FileManager.default.removeItem(at: file.url)
+        PayslipDocument.removeFile(file.url)
+        #expect(!FileManager.default.fileExists(atPath: file.url.deletingLastPathComponent().path))
     }
 
     @Test func 보내기_화면은_PDF만() throws {
@@ -52,7 +53,7 @@ struct PayslipDocumentTests {
     @Test(arguments: [3, 40, 160]) func 계산_방법이_길어도_빠지는_줄이_없다(lineCount: Int) throws {
         let trace = (1...lineCount).map { "근거\($0)번 연장 가산 5시간(하루 8시간 초과 5시간) × 12,000원 × 50% = 30,000원" }
         let url = try PayslipDocument.makeFile(longRecord(name: "긴이름\(lineCount)"), traceLines: trace)
-        defer { try? FileManager.default.removeItem(at: url) }
+        defer { PayslipDocument.removeFile(url) }
         let pdf = try #require(PDFDocument(url: url))
         let text = try #require(pdf.string)
 
@@ -64,6 +65,32 @@ struct PayslipDocumentTests {
             let page = try #require(pdf.page(at: index))
             let drawn = try #require(page.selection(for: NSRange(location: 0, length: page.numberOfCharacters))).bounds(for: page)
             #expect(page.bounds(for: .mediaBox).contains(drawn))
+        }
+    }
+
+    // MARK: 파일(#523)
+
+    @Test func 이름이_같은_직원의_파일이_섞이지_않는다() throws {
+        let first = try PayslipDocument.makeFile(longRecord(name: "김민지"), traceLines: ["첫째"])
+        let second = try PayslipDocument.makeFile(longRecord(name: "김민지"), traceLines: ["둘째"])
+        defer { [first, second].forEach(PayslipDocument.removeFile) }
+        #expect(first != second)
+        #expect(first.lastPathComponent == second.lastPathComponent)
+        #expect(PDFDocument(url: first)?.string?.contains("첫째") == true)
+        #expect(PDFDocument(url: second)?.string?.contains("둘째") == true)
+    }
+
+    @Test func 파일_이름에_쓸_수_없는_글자가_있어도_만든다() throws {
+        #expect(PayslipDocument.fileName(longRecord(name: "Kim/Lee:A")) == "2026년 9월 급여명세서 Kim-Lee-A.pdf")
+        let url = try PayslipDocument.makeFile(longRecord(name: "가/" + String(repeating: "긴이름", count: 60)), traceLines: [])
+        defer { PayslipDocument.removeFile(url) }
+        #expect(PDFDocument(url: url)?.pageCount == 1)
+    }
+
+    /// 저장 공간이 없을 때처럼 쓸 수 없는 곳이면 던진다
+    @Test func 쓸_수_없으면_던진다() {
+        #expect(throws: (any Error).self) {
+            try PayslipDocument.makeFile(longRecord(name: "김민지"), traceLines: [], in: URL(filePath: "/dev/null"))
         }
     }
 }
