@@ -28,6 +28,13 @@ final class SoloPayrollMonth {
         }
         return result
     }
+
+    /// 월 고르기 목록: 최근 12개월, 그 아래 더 오래된 확정한 달(#534)
+    static func selectableMonths(closed: [(year: Int, month: Int)], today: Int = SeoulDayKey.from(.now)) -> [(year: Int, month: Int)] {
+        let recent = recentMonths(today: today)
+        guard let oldest = recent.last else { return [] }
+        return recent + closed.filter { $0 < oldest }.sorted { $0 > $1 }
+    }
 }
 
 /// 1u
@@ -60,8 +67,11 @@ struct SoloPayrollScreen: View {
             }
         }
         .confirmationDialog("월 고르기", isPresented: $pickingMonth) {
-            ForEach(SoloPayrollMonth.recentMonths(), id: \.month) { y, m in
-                Button("\(y)년 \(m)월") { selected.year = y; selected.month = m }
+            let closed = months.filter { $0.isClosed && $0.workplace == workplaces.first }.map { ($0.year, $0.month) }
+            let selectable = SoloPayrollMonth.selectableMonths(closed: closed)
+            ForEach(selectable.indices, id: \.self) { index in
+                let (year, month) = selectable[index]
+                Button("\(year)년 \(month)월") { selected.year = year; selected.month = month }
             }
         }
     }
