@@ -128,8 +128,8 @@ nonisolated struct NewWageSheetState: Equatable, Sendable {
     let rows: [WageEmployee]
     /// 화면 초안의 시작값(직원 id → 새 시급, 원) — 서버 값
     let initialWages: [String: Int]
-    /// 월 인건비 증가 예상(원) — 서버 값
-    let monthlyCostDelta: Int
+    /// 월 인건비 증가 예상(원) — 서버 값. 예상할 수 없으면 nil이고 줄을 보이지 않는다
+    let monthlyCostDelta: Int?
     /// 변경 계약서 건수 — 서버 값
     let contractCount: Int
     var isSolo = false
@@ -141,9 +141,8 @@ nonisolated struct NewWageSheetState: Equatable, Sendable {
     var showsContract: Bool { !isSolo }
 
     var minimumLine: String { "최저 \(WageYearTransitionState.won(minimumWage))" }
-    var costValue: String {
-        let text = WageYearTransitionState.won(monthlyCostDelta)
-        return monthlyCostDelta > 0 ? "+" + text : text
+    var costValue: String? {
+        monthlyCostDelta.map { ($0 > 0 ? "+" : "") + WageYearTransitionState.won($0) }
     }
     var contractValue: String { "\(contractCount)건" }
     var sendTitle: String { isSolo ? "새 시급 저장" : "계약서 \(contractCount)건 보내기" }

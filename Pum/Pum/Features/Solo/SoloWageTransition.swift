@@ -84,7 +84,7 @@ extension SoloWageTransition {
     }
 
     /// 모자란 직원은 새 최저로, 여유가 적은 직원은 지금 금액으로 시작한다
-    static func sheetState(_ plan: Plan, costDelta: Int, costMonth: Int) -> NewWageSheetState {
+    static func sheetState(_ plan: Plan, costDelta: Int?, costMonth: Int) -> NewWageSheetState {
         NewWageSheetState(
             minimumWage: plan.minimum, rows: (plan.below + plan.thin).map { row($0) }, initialWages: initialAmounts(plan),
             monthlyCostDelta: costDelta, contractCount: 0, isSolo: true, costBasisMonth: costMonth)
