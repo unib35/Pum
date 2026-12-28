@@ -11,6 +11,13 @@ struct EmployeePayroll {
 /// 저장된 근로조건 · 근무 → 계산 모듈(Domain/Payroll) → 미리 보기 · 근무 마감(확정 명세서 저장).
 /// 그 달과 앞 달을 근로조건대로 채운 뒤 계산한다(앞 달은 걸친 주의 주 40시간 · 주휴 판단용).
 struct MonthlyPayrollUseCase {
+    enum Failure: Error, Equatable {
+        /// 등록한 직원이 없다
+        case noEmployees
+        /// 직원은 있지만 그 달에 재직한 사람이 없다
+        case noneEmployed
+    }
+
     let employees: EmployeeRepository
     let workDays: WorkDayRepository
     let payroll: PayrollRepository
@@ -29,9 +36,9 @@ struct MonthlyPayrollUseCase {
     func calculate(_ workplace: Workplace, year: Int, month: Int, fill shouldFill: Bool = true,
                    amounts: [String: Int] = [:]) throws -> [EmployeePayroll] {
         let period = PayrollPeriod(year: year, month: month)
-        let first = Self.key(period.firstDay), last = Self.key(period.lastDay)
+        let last = Self.key(period.lastDay)
         return try employees.list(in: workplace, includeLeft: true)
-            .filter { $0.hireDayKey <= last && ($0.leaveDayKey ?? .max) >= first }
+            .filter { $0.isEmployed(year: year, month: month) }
             .compactMap { employee in
                 guard let terms = employee.terms(on: min(last, employee.leaveDayKey ?? last)) ?? employee.terms(on: .max)
                 else { return nil }
@@ -46,7 +53,11 @@ struct MonthlyPayrollUseCase {
     }
 
     /// 근무 마감: 계산 결과를 명세서로 저장하고 그 달을 닫는다. 모두 저장되거나 아무것도 남지 않는다(#501).
+    /// 급여 대상이 없는 달은 닫지 않는다(#517). 재직자가 있으면 지급액이 0원이어도 닫을 수 있다.
     func close(_ workplace: Workplace, year: Int, month: Int) throws {
+        let everyone = try employees.list(in: workplace, includeLeft: true)
+        guard !everyone.isEmpty else { throw Failure.noEmployees }
+        guard everyone.contains(where: { $0.isEmployed(year: year, month: month) }) else { throw Failure.noneEmployed }
         try payroll.inTransaction {
             let payrollMonth = try payroll.month(of: workplace, year: year, month: month)
             for pay in try calculate(workplace, year: year, month: month) {

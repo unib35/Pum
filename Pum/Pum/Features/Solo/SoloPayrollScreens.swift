@@ -232,9 +232,10 @@ enum SoloPayroll {
                     isSolo: true)
             }
         let last = SeoulDayKey.daysInMonth(year: year, month: month)
+        let hasTarget = (workplace.employees ?? []).contains { $0.isEmployed(year: year, month: month) }
         return WorkClosingDirectState(
             month: month, periodText: "\(month)월 1일 \u{2013} \(last)일", appStaffCount: 0, appPendingCount: 0,
-            people: people, remainingCount: people.count, canClose: people.isEmpty, isSolo: true, checked: checked)
+            people: people, remainingCount: people.count, canClose: people.isEmpty && hasTarget, isSolo: true, checked: checked)
     }
 
     /// 1m — 마감했으면 확정 명세서, 아니면 지금 계산

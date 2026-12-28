@@ -100,12 +100,15 @@ nonisolated struct OwnerPayrollRecord: Equatable, Sendable {
 
     // 확정 버튼: 미처리가 남으면 확정 불가(REQ-107)
     /// 확정은 「확인 필요」 단계에서 미처리가 0건일 때만. 이미 확정 이후 단계면 다시 확정하지 않는다(1v 재확정 방지)
-    var canConfirm: Bool { stage == .needsReview && pendingCount == 0 }
+    /// MVP: 급여 대상 직원이 없는 달도 확정하지 않는다(#517)
+    var canConfirm: Bool { stage == .needsReview && pendingCount == 0 && !(isSolo && employees.isEmpty) }
     /// 확정 이후 단계 — 하단 확정 버튼 자리를 무엇으로 채울지는 디자인 없음(지금은 버튼 숨김)
     var showsConfirmButton: Bool { stage.rawValue <= OwnerPayrollStage.needsReview.rawValue }
     /// MVP: 확정한 달은 같은 자리에 「명세서 보내기」(20h)
     var showsSendButton: Bool { isSolo && stage == .confirmed && !employees.isEmpty }
-    var confirmTitle: String { canConfirm ? "급여 확정하기" : "급여 확정하기 \u{00B7} 미처리 \(pendingCount)건 남음" }
+    var confirmTitle: String {
+        canConfirm || (isSolo && pendingCount == 0) ? "급여 확정하기" : "급여 확정하기 \u{00B7} 미처리 \(pendingCount)건 남음"
+    }
     /// VoiceOver 라벨은 「급여 확정하기」만 — 이유는 힌트로 한 번(보이는 문구 · 힌트가 겹쳐 두 번 읽히지 않게)
     var confirmAccessibilityLabel: String { "급여 확정하기" }
     var confirmAccessibilityHint: String { pendingCount > 0 ? "미처리 근무기록 \(pendingCount)건을 먼저 처리해야 해요" : "" }
