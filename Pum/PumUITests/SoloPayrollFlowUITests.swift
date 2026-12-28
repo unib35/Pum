@@ -30,12 +30,36 @@ final class SoloPayrollFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["사업장을 만들어요"].waitForExistence(timeout: 30))
     }
 
+    /// 4c → 24g → 4c: 시트가 탭 바까지 덮고, 고른 급여일이 설정에 남는다
+    @MainActor
+    func test급여일_시트는_탭_바를_덮고_고른_날을_저장한다() throws {
+        let app = launch(["-PumSeed", "demo", "-PumTab", "settings"])
+        let payday = button(app, startingWith: "기본 급여일")
+        XCTAssertTrue(payday.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["직원"].exists)
+        payday.tap()
+
+        let day25 = button(app, startingWith: "매월 25일")
+        XCTAssertTrue(day25.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["직원"].exists, "시트가 열린 동안에는 다른 탭으로 갈 수 없다")
+        day25.tap()
+        app.buttons["확인"].tap()
+
+        XCTAssertTrue(app.buttons["직원"].waitForExistence(timeout: 10))
+        XCTAssertTrue(payday.label.contains("매월 25일"), payday.label)
+    }
+
     @MainActor
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-PumApp", "solo", "-PumStore", "memory"] + arguments
         app.launch()
         return app
+    }
+
+    @MainActor
+    private func button(_ app: XCUIApplication, startingWith text: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }
 
     @MainActor
