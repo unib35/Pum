@@ -2,12 +2,12 @@
 #if DEBUG
 import UIKit
 
-extension ContractPDFViewerState {
+nonisolated extension ContractPDFViewerState {
     static let sample = ContractPDFViewerState(
         fileName: "표준근로계약서.pdf", signedText: "체결 2026.10.03", pdfData: ContractPDFFixture.makePDF())
 }
 
-enum ContractPDFFixture {
+nonisolated enum ContractPDFFixture {
     static func makePDF() -> Data {
         let size = CGSize(width: 595, height: 842)
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size))
