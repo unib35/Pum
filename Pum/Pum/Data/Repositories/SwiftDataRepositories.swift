@@ -25,9 +25,10 @@ enum SwiftDataTransaction {
         }
     }
 
-    /// rollback()만으로는 이미 저장된 쪽의 관계 배열(사업장의 직원 목록 등)에 새 객체가 남아
-    /// 다음 저장 때 되살아난다. 새로 넣은 객체의 주인 연결을 끊어 배열에서 뺀 뒤 지우고 되돌린다.
+    /// rollback()만으로는 이미 저장된 쪽의 관계 배열(사업장의 직원 목록 등)에 새 객체가 남아 다음 저장 때 되살아난다.
+    /// 새로 넣은 객체의 주인 연결을 끊어 배열에서 뺀 뒤 되돌린다.
     private static func discardChanges(_ context: ModelContext) {
+        let touchedTypes = (context.changedModelsArray + context.insertedModelsArray).map { type(of: $0) as any PersistentModel.Type }
         for model in context.insertedModelsArray {
             switch model {
             case let employee as Employee: employee.workplace = nil
@@ -40,14 +41,26 @@ enum SwiftDataTransaction {
                 slip.payrollMonth = nil
             default: break
             }
-            context.delete(model)
         }
         context.rollback()
+        var done: Set<ObjectIdentifier> = []
+        for type in touchedTypes where done.insert(ObjectIdentifier(type)).inserted { reread(type, context) }
     }
 
+    /// 저장이 실패한 뒤에는 되돌려도 첫 조회까지 바꾸다 만 값이 나온다. 두 번 읽어 화면이 든 객체까지 저장된 값으로 맞춘다.
+    private static func reread<T: PersistentModel>(_ type: T.Type, _ context: ModelContext) {
+        for _ in 0..<2 { _ = try? context.fetch(FetchDescriptor<T>()) }
+    }
+
+    /// 묶음 밖의 쓰기 하나를 저장한다. 실패하면 그 변경을 되돌린다 — 남겨 두면 다음 저장 때 함께 들어간다(#524).
     static func save(_ context: ModelContext) throws {
         guard !open.contains(ObjectIdentifier(context)) else { return }
-        try context.save()
+        do {
+            try context.save()
+        } catch {
+            discardChanges(context)
+            throw error
+        }
     }
 }
 
@@ -55,6 +68,10 @@ final class SwiftDataWorkplaceRepository: WorkplaceRepository {
     private let context: ModelContext
 
     init(context: ModelContext) { self.context = context }
+
+    func inTransaction<T>(_ work: () throws -> T) throws -> T {
+        try SwiftDataTransaction.perform(context, work)
+    }
 
     @discardableResult
     func create(name: String, isFiveOrMore: Bool, deduction: Workplace.Deduction, payday: Int) throws -> Workplace {

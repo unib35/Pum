@@ -9,7 +9,7 @@ protocol TransactionalRepository {
     func inTransaction<T>(_ work: () throws -> T) throws -> T
 }
 
-protocol WorkplaceRepository {
+protocol WorkplaceRepository: TransactionalRepository {
     @discardableResult
     func create(name: String, isFiveOrMore: Bool, deduction: Workplace.Deduction, payday: Int) throws -> Workplace
     /// 만든 순서대로.
