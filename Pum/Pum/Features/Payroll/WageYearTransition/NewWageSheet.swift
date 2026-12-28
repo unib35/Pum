@@ -28,7 +28,7 @@ struct NewWageSheet: View {
         VStack(alignment: .leading, spacing: PumTokens.Space.s12) {
             header
             wageCard
-            summaryCard
+            if state.costValue != nil || state.showsContract { summaryCard }
             buttons
             if state.showsContract {
                 Text(NewWageSheetState.footerNotice)
@@ -150,9 +150,11 @@ struct NewWageSheet: View {
 
     private var summaryCard: some View {
         PumCard {
-            summaryRow(title: NewWageSheetState.costTitle, detail: state.costDetail, value: state.costValue)
+            if let cost = state.costValue {
+                summaryRow(title: NewWageSheetState.costTitle, detail: state.costDetail, value: cost)
+            }
             if state.showsContract {
-                Divider().overlay(PumColor.borderHairline)
+                if state.costValue != nil { Divider().overlay(PumColor.borderHairline) }
                 summaryRow(title: NewWageSheetState.contractTitle, detail: NewWageSheetState.contractDetail, value: state.contractValue)
             }
         }
