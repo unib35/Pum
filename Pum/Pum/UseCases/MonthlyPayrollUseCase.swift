@@ -46,11 +46,10 @@ struct MonthlyPayrollUseCase {
     func calculate(_ workplace: Workplace, year: Int, month: Int, fill shouldFill: Bool = true,
                    amounts: [String: Int] = [:]) throws -> [EmployeePayroll] {
         let period = PayrollPeriod(year: year, month: month)
-        let last = Self.key(period.lastDay)
         return try employees.list(in: workplace, includeLeft: true)
             .filter { $0.isEmployed(year: year, month: month) }
             .map { employee in
-                guard let terms = employee.terms(on: min(last, employee.leaveDayKey ?? last)) ?? employee.terms(on: .max)
+                guard let terms = Self.terms(of: employee, year: year, month: month)
                 else { throw Failure.missingTerms }
                 if shouldFill { try fill(employee, period: period) }
                 let input = PayrollInput(
@@ -101,6 +100,12 @@ struct MonthlyPayrollUseCase {
     }
 
     // MARK: 입력 만들기
+
+    /// 그 달 계산에 쓰는 근로조건 — 말일(그 전에 퇴사했으면 퇴사일) 기준, 없으면 가장 나중 것
+    static func terms(of employee: Employee, year: Int, month: Int) -> WorkTerms? {
+        let last = SeoulDayKey.monthRange(year: year, month: month).upperBound
+        return employee.terms(on: min(last, employee.leaveDayKey ?? last)) ?? employee.terms(on: .max)
+    }
 
     private func fill(_ employee: Employee, period: PayrollPeriod) throws {
         let previous = period.month == 1 ? (period.year - 1, 12) : (period.year, period.month - 1)
