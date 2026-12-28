@@ -1,5 +1,6 @@
 // REQ-070 · REQ-107 · UI-IOS-1u · UI-IOS-20g — 마감하면 안 되는 달을 막는다
 import Foundation
+import SwiftData
 import Testing
 @testable import Pum
 
@@ -46,5 +47,39 @@ struct PayrollCloseGuardTests {
         try close(store, workplace)
         let slip = try #require(try store.payroll.findMonth(of: workplace, year: 2026, month: 9)?.payslips?.first)
         #expect(slip.netPay == 0)
+    }
+
+    // MARK: 이미 마감한 달(#518)
+
+    @Test func 연달아_두_번_마감하면_두_번째는_거부한다() throws {
+        let store = try DataTestStore()
+        let (workplace, _) = try store.makeEmployee()
+        try close(store, workplace)
+        let month = try #require(try store.payroll.findMonth(of: workplace, year: 2026, month: 9))
+        let closedAt = month.closedAt, slips = month.payslips?.map(\.persistentModelID)
+
+        #expect(throws: MonthlyPayrollUseCase.Failure.alreadyClosed) { try close(store, workplace) }
+        #expect(month.closedAt == closedAt)
+        #expect(month.payslips?.map(\.persistentModelID) == slips)
+        try close(store, workplace, month: 10) // 다른 달은 그대로 마감할 수 있다
+    }
+
+    /// 외부 검토 재현: 1월을 옛 시급으로 확정한 뒤 새해 시급을 저장하고 다시 마감하면 명세서가 79,040원 늘던 일
+    @Test func 새해_시급을_저장한_뒤_다시_마감해도_확정_명세서는_그대로() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee()
+        try close(store, workplace, year: 2027, month: 1)
+        let month = try #require(try store.payroll.findMonth(of: workplace, year: 2027, month: 1))
+        #expect(month.payslips?.map(\.grossPay) == [2_146_560])
+
+        try store.employees.addTerms(WorkTerms(effectiveFromDayKey: 20270101, wageType: .hourly, amount: 10_700,
+                                               workWeekdays: [1, 2, 3, 4, 5], startMinute: 540, endMinute: 1080,
+                                               breakMinutes: 60), to: employee)
+        let recalculated = try MonthlyPayrollUseCase(employees: store.employees, workDays: store.workDays, payroll: store.payroll)
+            .calculate(workplace, year: 2027, month: 1)
+        #expect(recalculated.map(\.result.grossPay) == [2_225_600])
+
+        #expect(throws: MonthlyPayrollUseCase.Failure.alreadyClosed) { try close(store, workplace, year: 2027, month: 1) }
+        #expect(month.payslips?.map(\.grossPay) == [2_146_560])
     }
 }

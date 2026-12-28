@@ -172,8 +172,8 @@ struct DataPayrollRepositoryTests {
         let (workplace, employee) = try store.makeEmployee()
         try store.workDays.fillScheduled(for: employee, year: 2026, month: 10)
         let october = try store.payroll.month(of: workplace, year: 2026, month: 10)
-        try store.payroll.close(october, at: .now)
         try store.payroll.savePayslip(draft, for: employee, in: october, at: .now)
+        try store.payroll.close(october, at: .now)
 
         // 확정 뒤 근무는 고칠 수 없고(#498), 이름을 바꿔도 명세서는 그대로다.
         #expect(throws: WorkDayRepositoryError.closedMonth) {
@@ -191,7 +191,25 @@ struct DataPayrollRepositoryTests {
         #expect(slip.year == 2026 && slip.month == 10)
     }
 
-    @Test func 같은_직원_명세서를_다시_저장하면_바꾼다() throws {
+    @Test func 마감한_달은_명세서도_마감_시각도_바꾸지_않는다() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee()
+        let october = try store.payroll.month(of: workplace, year: 2026, month: 10)
+        let closedAt = Date(timeIntervalSince1970: 1_792_337_400)
+        try store.payroll.savePayslip(draft, for: employee, in: october, at: closedAt)
+        try store.payroll.close(october, at: closedAt)
+        var revised = draft
+        revised.netPay = 1
+
+        #expect(throws: PayrollRepositoryError.closedMonth) {
+            try store.payroll.savePayslip(revised, for: employee, in: october, at: .now)
+        }
+        #expect(throws: PayrollRepositoryError.closedMonth) { try store.payroll.close(october, at: .now) }
+        #expect(october.closedAt == closedAt)
+        #expect(try store.payroll.payslips(in: october).map(\.netPay) == [2_115_620])
+    }
+
+    @Test func 마감_전에_같은_직원_명세서를_다시_저장하면_바꾼다() throws {
         let store = try DataTestStore()
         let (workplace, employee) = try store.makeEmployee()
         let october = try store.payroll.month(of: workplace, year: 2026, month: 10)
