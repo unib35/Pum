@@ -29,7 +29,7 @@ private struct DevEntry: View {
     private let screenID = UserDefaults.standard.string(forKey: "PumScreen")
     private let appRole = UserDefaults.standard.string(forKey: "PumApp")
     private let pathIDs = (UserDefaults.standard.string(forKey: "PumPath") ?? "").split(separator: ",").map(String.init)
-    private var appPath: [AppRoute] { pathIDs.compactMap(AppRoute.init(screenID:)) }
+    private var appPath: [AppRoute] { pathIDs.compactMap { AppRoute(screenID: $0) } }
     private let appTab = UserDefaults.standard.string(forKey: "PumTab").flatMap(AppTab.init(rawValue:))
     private let seed = UserDefaults.standard.string(forKey: "PumSeed")
 

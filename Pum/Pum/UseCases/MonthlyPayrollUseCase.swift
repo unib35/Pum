@@ -124,7 +124,7 @@ struct MonthlyPayrollUseCase {
         if months.last! != (SeoulDayKey.year(to), SeoulDayKey.month(to)) { months.append((SeoulDayKey.year(to), SeoulDayKey.month(to))) }
         return try months.flatMap { try workDays.days(of: employee, year: $0.0, month: $0.1) }
             .filter { (from...to).contains($0.dayKey) }
-            .compactMap(Self.record)
+            .compactMap { Self.record($0) }
     }
 
     static func record(_ day: WorkDay) -> PayrollWorkRecord? {
