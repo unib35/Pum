@@ -13,6 +13,16 @@ struct SoloPayrollTests {
         #expect(SoloPayrollMonth.recentMonths(today: 20261019).count == 12)
     }
 
+    /// 12개월이 지난 확정 명세서도 열 수 있다(#534)
+    @Test func 오래된_확정_월은_최근_열두_달_아래에_이어진다() {
+        let closed = [(2025, 3), (2026, 9), (2025, 10), (2025, 11)].map { (year: $0.0, month: $0.1) }
+        let months = SoloPayrollMonth.selectableMonths(closed: closed, today: 20261019) // 최근: 2026.10 – 2025.11
+        #expect(months.count == 14)
+        #expect(months[11] == (2025, 11))
+        #expect(months[12] == (2025, 10))
+        #expect(months[13] == (2025, 3))
+    }
+
     @Test func 마감_전_목록과_마감_뒤_목록() throws {
         let store = try DataTestStore()
         let (workplace, employee) = try store.makeEmployee()
