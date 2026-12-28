@@ -31,6 +31,9 @@ struct PumApp: App {
 
     private static func openStore() -> ModelContainer? {
         do {
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "PumStore") == "memory" { return try PumModelContainer.makeInMemory() }
+            #endif
             return try PumModelContainer.makeShared()
         } catch {
             let cause = error as NSError
