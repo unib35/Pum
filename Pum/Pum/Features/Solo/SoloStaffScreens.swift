@@ -125,6 +125,7 @@ struct SoloRegisterContractScreen: View {
     @Query(sort: \Workplace.createdAt) private var workplaces: [Workplace]
     @State private var picking = false
     @State private var picked: [PhotosPickerItem] = []
+    @State private var registering: Task<Void, Never>?
     @State private var failed = false
 
     var body: some View {
@@ -135,8 +136,8 @@ struct SoloRegisterContractScreen: View {
             onBack: router.back,
             onAddPhoto: { picking = true },
             onRegister: { _, done in
-                Task {
-                    await flow.photosLoaded()
+                registering = Task {
+                    guard await flow.photosLoaded() else { return done() }
                     if register() {
                         flow.reset()
                         router.backToRoot()
@@ -146,15 +147,14 @@ struct SoloRegisterContractScreen: View {
                     }
                 }
             })
+        .onDisappear { registering?.cancel() } // 사진을 기다리다 뒤로 가면 등록하지 않는다
         .photosPicker(isPresented: $picking, selection: $picked, matching: .images)
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
             picked = []
             flow.loadPhotos {
-                var loaded: [Data] = []
-                for item in items {
-                    if let data = try? await item.loadTransferable(type: Data.self) { loaded.append(data) }
-                }
+                var loaded: [Data?] = []
+                for item in items { loaded.append(try? await item.loadTransferable(type: Data.self)) }
                 return loaded
             }
         }
@@ -162,6 +162,12 @@ struct SoloRegisterContractScreen: View {
             Button("확인", role: .cancel) {}
         } message: {
             Text("잠시 후 다시 눌러 주세요")
+        }
+        .alert(PumStateCopy.readFailed.title, isPresented: Binding(get: { flow.photoLoadFailed },
+                                                                   set: { flow.photoLoadFailed = $0 })) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text(PumStateCopy.readFailed.reason)
         }
     }
 
