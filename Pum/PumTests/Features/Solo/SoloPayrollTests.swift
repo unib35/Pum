@@ -18,25 +18,25 @@ struct SoloPayrollTests {
         let (workplace, employee) = try store.makeEmployee()
         try SoloPayroll.useCase(store.context).prepare(workplace, year: 2026, month: 9)
 
-        let open = SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context)
+        let open = try SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context)
         #expect(open.isSolo)
         #expect(open.stage == .needsReview)
         #expect(open.canConfirm)
         #expect(open.employees.first?.statusText == "마감 전")
         #expect(open.employees.first?.wageKindText == "시급")
         #expect(open.payDayText == "10월 10일")
-        let openSlip = try #require(SoloPayroll.payslip(workplace, employeeID: "\(employee.persistentModelID)",
+        let openSlip = try #require(try SoloPayroll.payslip(workplace, employeeID: "\(employee.persistentModelID)",
                                                         year: 2026, month: 9, context: store.context))
         #expect(openSlip.statusText == "마감 전")
         #expect(openSlip.isConsistent)
 
         try SoloPayroll.useCase(store.context).close(workplace, year: 2026, month: 9)
-        let closed = SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context)
+        let closed = try SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context)
         #expect(closed.stage == .confirmed)
         #expect(!closed.showsConfirmButton)
         #expect(closed.employees.first?.statusText == "확정")
         #expect(closed.totalAmount == open.totalAmount)
-        let slip = try #require(SoloPayroll.payslip(workplace, employeeID: "\(employee.persistentModelID)",
+        let slip = try #require(try SoloPayroll.payslip(workplace, employeeID: "\(employee.persistentModelID)",
                                                     year: 2026, month: 9, context: store.context))
         #expect(slip.statusText == "확정")
         #expect(slip.payDateText == "2026.10.10")
@@ -73,7 +73,7 @@ struct SoloPayrollTests {
     @Test func 화면의_확정_버튼도_같은_기준으로_꺼진다() throws {
         let store = try DataTestStore()
         let workplace = try store.workplaces.create(name: "품카페", isFiveOrMore: false, deduction: .none, payday: 10)
-        let empty = SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context)
+        let empty = try SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context)
         #expect(!empty.canConfirm)
         #expect(empty.confirmTitle == "급여 확정하기") // 「미처리 0건 남음」이라고 하지 않는다
         let closing = SoloPayroll.closingState(workplace, year: 2026, month: 9, confirmed: [])
@@ -84,6 +84,23 @@ struct SoloPayrollTests {
         let (cafe, _) = try store.makeEmployee(hireDayKey: 20261001)
         #expect(!SoloPayroll.closingState(cafe, year: 2026, month: 9, confirmed: []).canClose)
         #expect(SoloPayroll.closingState(cafe, year: 2026, month: 10, confirmed: []).canClose)
-        #expect(SoloPayroll.record(cafe, year: 2026, month: 10, context: store.context).canConfirm)
+        #expect(try SoloPayroll.record(cafe, year: 2026, month: 10, context: store.context).canConfirm)
+    }
+
+    /// #519 — 전에는 근로조건 없는 직원이 빠진 채 0원 · 0명으로 보이고 확정도 할 수 있었다
+    @Test func 계산할_수_없는_달은_0원이_아니라_오류() throws {
+        let store = try DataTestStore()
+        let workplace = try store.workplaces.create(name: "품카페", isFiveOrMore: false, deduction: .none, payday: 10)
+        let employee = try store.employees.create(in: workplace, name: "이두리", phone: nil, birthDayKey: nil,
+                                                  hireDayKey: 20260101, colorIndex: 1, memo: "")
+        let id = "\(employee.persistentModelID)"
+        let missing = MonthlyPayrollUseCase.Failure.missingTerms
+        #expect(throws: missing) { try SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context) }
+        #expect(throws: missing) { try SoloPayroll.sendState(workplace, year: 2026, month: 9, context: store.context) }
+        #expect(throws: missing) { try SoloPayroll.payslip(workplace, employeeID: id, year: 2026, month: 9, context: store.context) }
+        #expect(throws: missing) { try SoloPayroll.pdfFile(workplace, employeeID: id, year: 2026, month: 9, context: store.context) }
+        #expect(throws: missing) {
+            try SoloPayrollBreakdown.state(workplace, employeeID: id, year: 2026, month: 9, context: store.context)
+        }
     }
 }

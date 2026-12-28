@@ -32,7 +32,7 @@ struct SoloPayrollBreakdownTests {
         try SoloPayroll.useCase(store.context).prepare(workplace, year: 2026, month: 9)
         let pay = try #require(try SoloPayroll.useCase(store.context).calculate(workplace, year: 2026, month: 9, fill: false).first)
 
-        let state = try #require(SoloPayrollBreakdown.state(
+        let state = try #require(try SoloPayrollBreakdown.state(
             workplace, employeeID: "\(employee.persistentModelID)", year: 2026, month: 9, context: store.context))
 
         #expect(state.title == "김민지 · 9월 급여")
@@ -62,7 +62,7 @@ struct SoloPayrollBreakdownTests {
         try SoloPayroll.useCase(store.context).close(workplace, year: 2026, month: 9)
         try store.workplaces.update(workplace) { $0.deduction = .none }
 
-        let state = try #require(SoloPayrollBreakdown.state(
+        let state = try #require(try SoloPayrollBreakdown.state(
             workplace, employeeID: "\(employee.persistentModelID)", year: 2026, month: 9, context: store.context))
 
         let month = try #require(try store.payroll.findMonth(of: workplace, year: 2026, month: 9))
@@ -85,7 +85,7 @@ struct SoloPayrollBreakdownTests {
                                                workWeekdays: [1, 3, 5], startMinute: 1020, endMinute: 1320,
                                                breakMinutes: 0), to: employee)
 
-        let state = try #require(SoloPayrollBreakdown.state(
+        let state = try #require(try SoloPayrollBreakdown.state(
             workplace, employeeID: "\(employee.persistentModelID)", year: 2026, month: 9, context: store.context))
         #expect(state.workDetail == "시급 10,320원 · 월–금 09:00 – 18:00")
     }
@@ -96,7 +96,7 @@ struct SoloPayrollBreakdownTests {
         try SoloPayroll.useCase(store.context).close(workplace, year: 2026, month: 9)
         try store.employees.delete(employee)
 
-        let state = try #require(SoloPayrollBreakdown.state(
+        let state = try #require(try SoloPayrollBreakdown.state(
             workplace, employeeID: "김민지", year: 2026, month: 9, context: store.context))
         #expect(state.title == "김민지 · 9월 급여")
         #expect(state.workDetail == nil)
@@ -108,7 +108,7 @@ struct SoloPayrollBreakdownTests {
         let (workplace, employee) = try store.makeEmployee(weekdays: [6])
         try SoloPayroll.useCase(store.context).prepare(workplace, year: 2026, month: 9)
 
-        let state = try #require(SoloPayrollBreakdown.state(
+        let state = try #require(try SoloPayrollBreakdown.state(
             workplace, employeeID: "\(employee.persistentModelID)", year: 2026, month: 9, context: store.context))
 
         let holiday = try #require(state.payLines.first { $0.title == "주휴수당" })
@@ -126,7 +126,7 @@ struct SoloPayrollBreakdownTests {
                                                breakMinutes: 60), to: employee)
         try SoloPayroll.useCase(store.context).prepare(workplace, year: 2026, month: 9)
 
-        let state = try #require(SoloPayrollBreakdown.state(
+        let state = try #require(try SoloPayrollBreakdown.state(
             workplace, employeeID: "\(employee.persistentModelID)", year: 2026, month: 9, context: store.context))
 
         #expect(state.workDetail == "월급 2,500,000원 · 월–금 09:00 – 18:00")
@@ -137,6 +137,6 @@ struct SoloPayrollBreakdownTests {
     @Test func 없는_직원이면_화면_값이_없다() throws {
         let store = try DataTestStore()
         let (workplace, _) = try store.makeEmployee()
-        #expect(SoloPayrollBreakdown.state(workplace, employeeID: "없음", year: 2026, month: 9, context: store.context) == nil)
+        #expect(try SoloPayrollBreakdown.state(workplace, employeeID: "없음", year: 2026, month: 9, context: store.context) == nil)
     }
 }

@@ -28,6 +28,8 @@ struct PumStateView: View {
 nonisolated enum PumStateCopy {
     static let empty = (title: "아직 근무기록이 없어요", reason: "첫 출근을 기록하면 여기에 쌓여요.")
     static let loadFailed = (title: "불러오지 못했어요", reason: "마지막으로 받은 화면을 보여드리고 있어요.", action: "다시 시도")
+    /// 기기 안 값을 읽지 못했을 때 — 보여 줄 마지막 화면이 없다
+    static let readFailed = (title: "불러오지 못했어요", reason: "잠시 후 다시 눌러 주세요", action: "다시 시도")
     static let offline = (title: "오프라인이에요", reason: "출퇴근은 이 기기에 저장되고 연결되면 전송돼요.")
 }
 
