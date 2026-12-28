@@ -21,6 +21,8 @@ struct OwnerPayrollView: View {
     var onEmployee: (OwnerPayrollEmployee) -> Void = { _ in }
     var onConfirm: () -> Void = {}
     var onSendPayslips: () -> Void = {}
+    /// 있으면 그 달 급여를 읽지 못한 상태 — 금액 · 버튼 대신 다시 시도만 보인다(#519)
+    var onRetry: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .caption2) private var circle = OwnerPayrollLayout.stepCircle
     @ScaledMetric(relativeTo: .callout) private var warnCircle = OwnerPayrollLayout.warnCircle
@@ -29,10 +31,15 @@ struct OwnerPayrollView: View {
         ScrollView {
             VStack(spacing: PumTokens.Space.s14) { // 원문 블록 사이 14
                 header
-                if !record.isSolo { stepper }
-                if record.showsWarning { warning }
-                summaryCard
-                employeeCard
+                if let onRetry {
+                    PumStateView(title: PumStateCopy.readFailed.title, reason: PumStateCopy.readFailed.reason,
+                                 actionTitle: PumStateCopy.readFailed.action, action: onRetry)
+                } else {
+                    if !record.isSolo { stepper }
+                    if record.showsWarning { warning }
+                    summaryCard
+                    employeeCard
+                }
             }
             .padding(.horizontal, PumTokens.Size.screenPad)
             .padding(.bottom, PumTokens.Space.s12) // 원문 제목 줄 위 여백 없음
@@ -40,7 +47,7 @@ struct OwnerPayrollView: View {
         .background(PumColor.bgApp)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                if record.showsConfirmButton {
+                if onRetry == nil, record.showsConfirmButton {
                     PumButton(title: record.confirmTitle, kind: .primary, action: onConfirm)
                         .disabled(!record.canConfirm) // 비활성 모양은 공통 버튼 것, 이유는 문구에
                         .accessibilityLabel(Text(record.confirmAccessibilityLabel))
@@ -49,7 +56,7 @@ struct OwnerPayrollView: View {
                         .padding(.top, PumTokens.Space.s12) // 원문 아래 44 − 안전 영역 34
                         .padding(.bottom, PumTokens.Space.s10)
                 }
-                if record.showsSendButton {
+                if onRetry == nil, record.showsSendButton {
                     PumButton(title: "명세서 보내기", kind: .primary, action: onSendPayslips)
                         .padding(.horizontal, PumTokens.Size.screenPad)
                         .padding(.top, PumTokens.Space.s12)

@@ -28,18 +28,18 @@ struct PayslipSnapshotTests {
 
     @Test func 설정을_바꿔도_확정_명세서는_그때_값() throws {
         let (store, workplace, employee) = try closedSeptemberThenRenamed()
-        let slip = try #require(SoloPayroll.payslipWithTrace(workplace, employeeID: "\(employee.persistentModelID)",
+        let slip = try #require(try SoloPayroll.payslipWithTrace(workplace, employeeID: "\(employee.persistentModelID)",
                                                              year: 2026, month: 9, context: store.context))
         #expect(slip.record.workplaceName == "품카페")
         #expect(slip.record.payDateText == "2026.10.10")
-        #expect(SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context).payDayText == "10월 10일")
-        #expect(SoloPayroll.sendState(workplace, year: 2026, month: 9, context: store.context).monthText
+        #expect(try SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context).payDayText == "10월 10일")
+        #expect(try SoloPayroll.sendState(workplace, year: 2026, month: 9, context: store.context).monthText
                 == "2026년 9월분 · 지급일 10월 10일")
     }
 
     @Test func 마감_전_달은_지금_설정을_따른다() throws {
         let (store, workplace, employee) = try closedSeptemberThenRenamed()
-        let slip = try #require(SoloPayroll.payslipWithTrace(workplace, employeeID: "\(employee.persistentModelID)",
+        let slip = try #require(try SoloPayroll.payslipWithTrace(workplace, employeeID: "\(employee.persistentModelID)",
                                                              year: 2026, month: 10, context: store.context))
         #expect(slip.record.workplaceName == "품베이커리")
         #expect(slip.record.payDateText == "2026.11.25")
@@ -52,7 +52,7 @@ struct PayslipSnapshotTests {
         saved.workplaceName = ""
         saved.payDayKey = 0
 
-        let slip = try #require(SoloPayroll.payslipWithTrace(workplace, employeeID: "\(employee.persistentModelID)",
+        let slip = try #require(try SoloPayroll.payslipWithTrace(workplace, employeeID: "\(employee.persistentModelID)",
                                                              year: 2026, month: 9, context: store.context))
         #expect(slip.record.workplaceName == "품베이커리")
         #expect(slip.record.payDateText == "2026.10.25")

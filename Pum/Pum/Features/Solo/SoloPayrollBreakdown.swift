@@ -8,27 +8,33 @@ struct SoloPayrollBreakdownScreen: View {
     @Environment(SoloPayrollMonth.self) private var selected
     @Environment(\.modelContext) private var context
     @Query(sort: \Workplace.createdAt) private var workplaces: [Workplace]
+    @State private var attempt = 0
 
     var body: some View {
-        if let workplace = workplaces.first,
-           let state = SoloPayrollBreakdown.state(workplace, employeeID: employeeID, year: selected.year,
-                                                  month: selected.month, context: context) {
-            PayrollBreakdownView(
-                state: state,
-                onBack: router.back,
-                onWorkRecords: SoloPayrollBreakdown.employee(workplace, id: employeeID).map { employee in
-                    let monthKey = SeoulDayKey.make(year: selected.year, month: selected.month, day: 1)
-                    return { router.navigate(.solo(.staffDetail(employee.persistentModelID, monthKey: monthKey))) }
-                },
-                onPreviewPayslip: { router.navigate(.solo(.payslip(employeeID))) })
-        } else {
-            // 그 달 계산 대상이 아니면(입사 전 달 · 확정 명세서에 없음) 머리 줄만 두고 돌아가게 한다
-            VStack(spacing: 0) {
-                PumNavHeader(title: SoloRoute.payrollBreakdown(employeeID).title, onBack: router.back)
-                    .padding(.horizontal, PumTokens.Size.screenPad)
-                Spacer(minLength: 0)
+        if let workplace = workplaces.first {
+            switch loaded(workplace) {
+            case .success(let state?):
+                PayrollBreakdownView(
+                    state: state,
+                    onBack: router.back,
+                    onWorkRecords: SoloPayrollBreakdown.employee(workplace, id: employeeID).map { employee in
+                        let monthKey = SeoulDayKey.make(year: selected.year, month: selected.month, day: 1)
+                        return { router.navigate(.solo(.staffDetail(employee.persistentModelID, monthKey: monthKey))) }
+                    },
+                    onPreviewPayslip: { router.navigate(.solo(.payslip(employeeID))) })
+            case .success(nil): // 그 달 계산 대상이 아니다(입사 전 달 · 확정 명세서에 없음)
+                SoloPayrollUnavailable(title: SoloRoute.payrollBreakdown(employeeID).title, onBack: router.back)
+            case .failure:
+                SoloPayrollUnavailable(title: SoloRoute.payrollBreakdown(employeeID).title, onBack: router.back) { attempt += 1 }
             }
-            .background(PumColor.bgApp)
+        }
+    }
+
+    private func loaded(_ workplace: Workplace) -> Result<PayrollBreakdownState?, Error> {
+        _ = attempt // 다시 시도하면 다시 읽는다
+        return Result {
+            try SoloPayrollBreakdown.state(workplace, employeeID: employeeID, year: selected.year, month: selected.month,
+                                           context: context)
         }
     }
 }
@@ -51,8 +57,8 @@ enum SoloPayrollBreakdown {
     }
 
     static func state(_ workplace: Workplace, employeeID: String, year: Int, month: Int,
-                      context: ModelContext) -> PayrollBreakdownState? {
-        guard let slip = SoloPayroll.slip(workplace, employeeID: employeeID, year: year, month: month, context: context)
+                      context: ModelContext) throws -> PayrollBreakdownState? {
+        guard let slip = try SoloPayroll.slip(workplace, employeeID: employeeID, year: year, month: month, context: context)
         else { return nil }
         let terms = employee(workplace, id: employeeID).flatMap {
             Self.terms(of: $0, year: year, month: month, closedAt: slip.closedAt)

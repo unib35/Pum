@@ -8,6 +8,12 @@ struct EmployeePayroll {
     let wageType: WorkTerms.WageType
 }
 
+/// 그 달 급여 — 마감했으면 확정 명세서가 든 달, 아니면 지금 계산한 값
+enum MonthPayroll {
+    case closed(PayrollMonth)
+    case open([EmployeePayroll])
+}
+
 /// 저장된 근로조건 · 근무 → 계산 모듈(Domain/Payroll) → 미리 보기 · 근무 마감(확정 명세서 저장).
 /// 그 달과 앞 달을 근로조건대로 채운 뒤 계산한다(앞 달은 걸친 주의 주 40시간 · 주휴 판단용).
 struct MonthlyPayrollUseCase {
@@ -18,6 +24,8 @@ struct MonthlyPayrollUseCase {
         case noneEmployed
         /// 이미 마감한 달 — 확정 명세서를 다시 만들지 않는다(#518)
         case alreadyClosed
+        /// 재직자인데 근로조건이 없어 계산할 수 없다 — 빼고 확정하지 않는다(#519)
+        case missingTerms
     }
 
     let employees: EmployeeRepository
@@ -41,9 +49,9 @@ struct MonthlyPayrollUseCase {
         let last = Self.key(period.lastDay)
         return try employees.list(in: workplace, includeLeft: true)
             .filter { $0.isEmployed(year: year, month: month) }
-            .compactMap { employee in
+            .map { employee in
                 guard let terms = employee.terms(on: min(last, employee.leaveDayKey ?? last)) ?? employee.terms(on: .max)
-                else { return nil }
+                else { throw Failure.missingTerms }
                 if shouldFill { try fill(employee, period: period) }
                 let input = PayrollInput(
                     workplace: PayrollWorkplace(isFiveOrMore: workplace.isFiveOrMore,
@@ -52,6 +60,14 @@ struct MonthlyPayrollUseCase {
                     records: try records(employee, period: period), employment: Self.employment(employee))
                 return EmployeePayroll(employee: employee, result: PayrollCalculator.calculate(input), wageType: terms.wageType)
             }
+    }
+
+    /// 저장소를 바꾸지 않고 그 달 급여를 읽는다. 못 읽거나 계산할 수 없으면 던진다 — 0원과 섞이지 않게(#519).
+    func current(_ workplace: Workplace, year: Int, month: Int) throws -> MonthPayroll {
+        if let found = try payroll.findMonth(of: workplace, year: year, month: month), found.isClosed {
+            return .closed(found)
+        }
+        return .open(try calculate(workplace, year: year, month: month, fill: false))
     }
 
     /// 근무 마감: 계산 결과를 명세서로 저장하고 그 달을 닫는다. 모두 저장되거나 아무것도 남지 않는다(#501).

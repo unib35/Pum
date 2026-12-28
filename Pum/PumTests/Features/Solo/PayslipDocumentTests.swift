@@ -12,7 +12,7 @@ struct PayslipDocumentTests {
         let (workplace, employee) = try store.makeEmployee()
         try SoloPayroll.useCase(store.context).close(workplace, year: 2026, month: 9)
 
-        let file = try #require(SoloPayroll.pdfFile(workplace, employeeID: "\(employee.persistentModelID)",
+        let file = try #require(try SoloPayroll.pdfFile(workplace, employeeID: "\(employee.persistentModelID)",
                                                     year: 2026, month: 9, context: store.context))
         #expect(file.url.lastPathComponent == "2026년 9월 급여명세서 김민지.pdf")
         let pdf = try #require(PDFDocument(url: file.url))
@@ -28,11 +28,11 @@ struct PayslipDocumentTests {
         let (workplace, _) = try store.makeEmployee()
         try SoloPayroll.useCase(store.context).close(workplace, year: 2026, month: 9)
 
-        let state = SoloPayroll.sendState(workplace, year: 2026, month: 9, context: store.context)
+        let state = try SoloPayroll.sendState(workplace, year: 2026, month: 9, context: store.context)
         #expect(state.isSolo)
         #expect(state.monthText == "2026년 9월분 · 지급일 10월 10일")
         #expect(state.pdfRecipients.count == 1)
         #expect(state.recipients.first?.methodText == "PDF")
-        #expect(SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context).showsSendButton)
+        #expect(try SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context).showsSendButton)
     }
 }

@@ -38,17 +38,26 @@ struct SoloPayrollScreen: View {
     @Query(sort: \Workplace.createdAt) private var workplaces: [Workplace]
     @Query private var months: [PayrollMonth]
     @State private var pickingMonth = false
+    @State private var prepareFailed = false
+    @State private var attempt = 0
 
     var body: some View {
+        let record = record
         OwnerPayrollView(
-            record: record,
+            record: record ?? SoloPayroll.empty(selected),
             onPickMonth: { pickingMonth = true },
             onEmployee: { e in router.navigate(.solo(.payrollBreakdown(e.id))) },
             onConfirm: { router.navigate(.solo(.workClosing)) },
-            onSendPayslips: { router.navigate(.solo(.payslipSend)) })
-        .task(id: "\(selected.year)-\(selected.month)") {
+            onSendPayslips: { router.navigate(.solo(.payslipSend)) },
+            onRetry: record == nil ? { attempt += 1 } : nil)
+        .task(id: "\(selected.year)-\(selected.month)-\(attempt)") {
             guard let workplace = workplaces.first else { return }
-            try? SoloPayroll.useCase(context).prepare(workplace, year: selected.year, month: selected.month)
+            do {
+                try SoloPayroll.useCase(context).prepare(workplace, year: selected.year, month: selected.month)
+                prepareFailed = false
+            } catch {
+                prepareFailed = true // 근무가 덜 채워진 금액을 보이지 않는다
+            }
         }
         .confirmationDialog("월 고르기", isPresented: $pickingMonth) {
             ForEach(SoloPayrollMonth.recentMonths(), id: \.month) { y, m in
@@ -57,10 +66,12 @@ struct SoloPayrollScreen: View {
         }
     }
 
-    private var record: OwnerPayrollRecord {
+    /// 읽거나 계산하지 못하면 nil
+    private var record: OwnerPayrollRecord? {
+        guard !prepareFailed else { return nil }
         guard let workplace = workplaces.first else { return SoloPayroll.empty(selected) }
         _ = months // 마감 · 명세서가 바뀌면 다시 그린다
-        return SoloPayroll.record(workplace, year: selected.year, month: selected.month, context: context)
+        return try? SoloPayroll.record(workplace, year: selected.year, month: selected.month, context: context)
     }
 }
 
@@ -71,6 +82,7 @@ struct SoloWorkClosingScreen: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Workplace.createdAt) private var workplaces: [Workplace]
     @State private var confirmed: Set<String> = []
+    @State private var closeFailed = false
 
     var body: some View {
         if let workplace = workplaces.first {
@@ -87,8 +99,13 @@ struct SoloWorkClosingScreen: View {
                 onClose: { done in
                     let ok = (try? SoloPayroll.useCase(context).close(workplace, year: selected.year, month: selected.month)) != nil
                     done(ok)
-                    if ok { router.backToRoot() }
+                    if ok { router.backToRoot() } else { closeFailed = true }
                 })
+            .alert("저장하지 못했어요", isPresented: $closeFailed) {
+                Button("확인", role: .cancel) {}
+            } message: {
+                Text("잠시 후 다시 눌러 주세요")
+            }
         }
     }
 }
@@ -98,17 +115,39 @@ struct SoloPayslipScreen: View {
     let router: AppRouter
     let employeeID: String
     @State private var sharing: SharedFile?
+    @State private var shareFailed = false
+    @State private var attempt = 0
     @Environment(SoloPayrollMonth.self) private var selected
     @Environment(\.modelContext) private var context
     @Query(sort: \Workplace.createdAt) private var workplaces: [Workplace]
 
     var body: some View {
-        if let workplace = workplaces.first,
-           let record = SoloPayroll.payslip(workplace, employeeID: employeeID, year: selected.year, month: selected.month, context: context) {
-            PayslipView(record: record, onBack: router.back, onShare: {
-                sharing = SoloPayroll.pdfFile(workplace, employeeID: employeeID, year: selected.year, month: selected.month, context: context)
-            })
-            .sheet(item: $sharing) { SoloShareSheet(items: [$0.url]) }
+        if let workplace = workplaces.first {
+            switch loaded(workplace) {
+            case .success(let record?):
+                PayslipView(record: record, onBack: router.back, onShare: { share(workplace) })
+                    .sheet(item: $sharing) { SoloShareSheet(items: [$0.url]) }
+                    .soloShareFailedAlert($shareFailed)
+            case .success(nil):
+                SoloPayrollUnavailable(title: SoloRoute.payslip(employeeID).title, onBack: router.back)
+            case .failure:
+                SoloPayrollUnavailable(title: SoloRoute.payslip(employeeID).title, onBack: router.back) { attempt += 1 }
+            }
+        }
+    }
+
+    private func loaded(_ workplace: Workplace) -> Result<PayslipRecord?, Error> {
+        _ = attempt // 다시 시도하면 다시 읽는다
+        return Result {
+            try SoloPayroll.payslip(workplace, employeeID: employeeID, year: selected.year, month: selected.month, context: context)
+        }
+    }
+
+    private func share(_ workplace: Workplace) {
+        do {
+            sharing = try SoloPayroll.pdfFile(workplace, employeeID: employeeID, year: selected.year, month: selected.month, context: context)
+        } catch {
+            shareFailed = true
         }
     }
 }
@@ -120,16 +159,62 @@ struct SoloPayslipSendScreen: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Workplace.createdAt) private var workplaces: [Workplace]
     @State private var sharing: SharedFile?
+    @State private var shareFailed = false
+    @State private var attempt = 0
 
     var body: some View {
         if let workplace = workplaces.first {
-            PayslipSendDirectView(
-                state: SoloPayroll.sendState(workplace, year: selected.year, month: selected.month, context: context),
-                onBack: router.back,
-                onSharePDF: { id in
-                    sharing = SoloPayroll.pdfFile(workplace, employeeID: id, year: selected.year, month: selected.month, context: context)
-                })
-            .sheet(item: $sharing) { SoloShareSheet(items: [$0.url]) }
+            if let state = state(workplace) {
+                PayslipSendDirectView(state: state, onBack: router.back, onSharePDF: { share(workplace, employeeID: $0) })
+                    .sheet(item: $sharing) { SoloShareSheet(items: [$0.url]) }
+                    .soloShareFailedAlert($shareFailed)
+            } else {
+                SoloPayrollUnavailable(title: SoloRoute.payslipSend.title, onBack: router.back) { attempt += 1 }
+            }
+        }
+    }
+
+    /// 읽지 못하면 nil
+    private func state(_ workplace: Workplace) -> PayslipSendDirectState? {
+        _ = attempt // 다시 시도하면 다시 읽는다
+        return try? SoloPayroll.sendState(workplace, year: selected.year, month: selected.month, context: context)
+    }
+
+    private func share(_ workplace: Workplace, employeeID: String) {
+        do {
+            sharing = try SoloPayroll.pdfFile(workplace, employeeID: employeeID, year: selected.year, month: selected.month, context: context)
+        } catch {
+            shareFailed = true
+        }
+    }
+}
+
+/// 급여를 보여 줄 수 없을 때 — 머리 줄만 두고 돌아가게 한다. 읽기 · 계산 실패면 다시 시도도 보인다(#519)
+struct SoloPayrollUnavailable: View {
+    let title: String
+    let onBack: () -> Void
+    var onRetry: (() -> Void)?
+
+    var body: some View {
+        VStack(spacing: PumTokens.Space.s12) {
+            PumNavHeader(title: title, onBack: onBack)
+            if let onRetry {
+                PumStateView(title: PumStateCopy.readFailed.title, reason: PumStateCopy.readFailed.reason,
+                             actionTitle: PumStateCopy.readFailed.action, action: onRetry)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, PumTokens.Size.screenPad)
+        .background(PumColor.bgApp)
+    }
+}
+
+private extension View {
+    func soloShareFailedAlert(_ isPresented: Binding<Bool>) -> some View {
+        alert(PumStateCopy.readFailed.title, isPresented: isPresented) {
+            Button("확인", role: .cancel) {}
+        } message: {
+            Text(PumStateCopy.readFailed.reason)
         }
     }
 }
@@ -143,12 +228,6 @@ enum SoloPayroll {
                               payroll: SwiftDataPayrollRepository(context: context))
     }
 
-    static func closedMonth(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) -> PayrollMonth? {
-        guard let found = try? SwiftDataPayrollRepository(context: context).findMonth(of: workplace, year: year, month: month),
-              found.isClosed else { return nil }
-        return found
-    }
-
     /// 한 사람 한 줄: 이름 · 색 · 근무 · 금액
     struct Row {
         let id: String
@@ -160,30 +239,31 @@ enum SoloPayroll {
         let netPay: Int
     }
 
-    static func rows(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) -> (rows: [Row], closed: Bool) {
-        if let closed = closedMonth(workplace, year: year, month: month, context: context) {
+    static func rows(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) throws -> (rows: [Row], closed: Bool) {
+        switch try useCase(context).current(workplace, year: year, month: month) {
+        case .closed(let closed):
             let rows = (closed.payslips ?? []).sorted { $0.createdAt < $1.createdAt }.map { slip in
                 Row(id: slip.employee.map { "\($0.persistentModelID)" } ?? slip.employeeName, name: slip.employeeName,
                     colorIndex: slip.employee?.colorIndex ?? 0, workMinutes: slip.workedMinutes, workDays: slip.workDays,
                     wageKindText: slip.employee?.terms(on: .max)?.wageType == .monthly ? "월급" : "시급", netPay: slip.netPay)
             }
             return (rows, true)
+        case .open(let pays):
+            let rows = pays.map { pay in
+                Row(id: "\(pay.employee.persistentModelID)", name: pay.employee.name, colorIndex: pay.employee.colorIndex,
+                    workMinutes: pay.result.workedMinutes, workDays: pay.result.workDays,
+                    wageKindText: pay.wageType == .monthly ? "월급" : "시급", netPay: pay.result.netPay)
+            }
+            return (rows, false)
         }
-        let pays = (try? useCase(context).calculate(workplace, year: year, month: month, fill: false)) ?? []
-        let rows = pays.map { pay in
-            Row(id: "\(pay.employee.persistentModelID)", name: pay.employee.name, colorIndex: pay.employee.colorIndex,
-                workMinutes: pay.result.workedMinutes, workDays: pay.result.workDays,
-                wageKindText: pay.wageType == .monthly ? "월급" : "시급", netPay: pay.result.netPay)
-        }
-        return (rows, false)
     }
 
-    static func record(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) -> OwnerPayrollRecord {
-        let (rows, closed) = Self.rows(workplace, year: year, month: month, context: context)
+    static func record(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) throws -> OwnerPayrollRecord {
+        let (rows, closed) = try Self.rows(workplace, year: year, month: month, context: context)
         let previous = month == 1 ? (year - 1, 12) : (year, month - 1)
-        let before = Self.rows(workplace, year: previous.0, month: previous.1, context: context).rows
+        let before = try Self.rows(workplace, year: previous.0, month: previous.1, context: context).rows
         let total = rows.reduce(0) { $0 + $1.netPay }
-        let payDay = payDayKey(workplace, year: year, month: month, context: context)
+        let payDay = try payDayKey(workplace, year: year, month: month, context: context)
         return OwnerPayrollRecord(
             monthTitle: "\(year)년 \(month)월", stage: closed ? .confirmed : .needsReview, pendingCount: 0,
             totalAmount: total, payDayText: monthDayText(payDay), employeeCount: rows.count,
@@ -239,8 +319,8 @@ enum SoloPayroll {
     }
 
     /// 1m — 마감했으면 확정 명세서, 아니면 지금 계산
-    static func payslip(_ workplace: Workplace, employeeID: String, year: Int, month: Int, context: ModelContext) -> PayslipRecord? {
-        payslipWithTrace(workplace, employeeID: employeeID, year: year, month: month, context: context)?.record
+    static func payslip(_ workplace: Workplace, employeeID: String, year: Int, month: Int, context: ModelContext) throws -> PayslipRecord? {
+        try payslipWithTrace(workplace, employeeID: employeeID, year: year, month: month, context: context)?.record
     }
 
     /// 그 달 한 사람의 명세서 값 — 마감했으면 확정 명세서(스냅숏), 아니면 지금 계산
@@ -254,8 +334,9 @@ enum SoloPayroll {
         var closedAt: Date?
     }
 
-    static func slip(_ workplace: Workplace, employeeID: String, year: Int, month: Int, context: ModelContext) -> Slip? {
-        if let closed = closedMonth(workplace, year: year, month: month, context: context) {
+    static func slip(_ workplace: Workplace, employeeID: String, year: Int, month: Int, context: ModelContext) throws -> Slip? {
+        switch try useCase(context).current(workplace, year: year, month: month) {
+        case .closed(let closed):
             return (closed.payslips ?? [])
                 .first { ($0.employee.map { "\($0.persistentModelID)" } ?? $0.employeeName) == employeeID }
                 .map { slip in
@@ -269,16 +350,17 @@ enum SoloPayroll {
                          payDayKey: slip.payDayKey == 0 ? nil : slip.payDayKey,
                          closedAt: closed.closedAt)
                 }
+        case .open(let pays):
+            return pays
+                .first { "\($0.employee.persistentModelID)" == employeeID }
+                .map { Slip(name: $0.employee.name, draft: MonthlyPayrollUseCase.draft($0), isClosed: false) }
         }
-        return ((try? useCase(context).calculate(workplace, year: year, month: month, fill: false)) ?? [])
-            .first { "\($0.employee.persistentModelID)" == employeeID }
-            .map { Slip(name: $0.employee.name, draft: MonthlyPayrollUseCase.draft($0), isClosed: false) }
     }
 
     /// 명세서 + 계산 근거(PDF용)
     static func payslipWithTrace(_ workplace: Workplace, employeeID: String, year: Int, month: Int,
-                                 context: ModelContext) -> (record: PayslipRecord, trace: [String])? {
-        guard let slip = slip(workplace, employeeID: employeeID, year: year, month: month, context: context) else { return nil }
+                                 context: ModelContext) throws -> (record: PayslipRecord, trace: [String])? {
+        guard let slip = try slip(workplace, employeeID: employeeID, year: year, month: month, context: context) else { return nil }
         let payDay = slip.payDayKey ?? workplace.payDayKey(year: year, month: month)
         let d = slip.draft
         return (PayslipRecord(
@@ -291,18 +373,18 @@ enum SoloPayroll {
             grossTotal: d.grossPay, deductionTotal: d.totalDeduction, netPay: d.netPay, isSolo: true), d.traceLines)
     }
 
-    /// PDF 파일을 만든다(실패하면 nil)
+    /// PDF 파일을 만든다. 그 달 급여 대상이 아니면 nil, 읽거나 만들지 못하면 던진다
     @MainActor
-    static func pdfFile(_ workplace: Workplace, employeeID: String, year: Int, month: Int, context: ModelContext) -> SharedFile? {
-        guard let slip = payslipWithTrace(workplace, employeeID: employeeID, year: year, month: month, context: context),
-              let url = try? PayslipDocument.makeFile(slip.record, traceLines: slip.trace) else { return nil }
-        return SharedFile(url: url)
+    static func pdfFile(_ workplace: Workplace, employeeID: String, year: Int, month: Int, context: ModelContext) throws -> SharedFile? {
+        guard let slip = try payslipWithTrace(workplace, employeeID: employeeID, year: year, month: month, context: context)
+        else { return nil }
+        return SharedFile(url: try PayslipDocument.makeFile(slip.record, traceLines: slip.trace))
     }
 
     /// 20h — 확정한 달의 받는 사람 · PDF
-    static func sendState(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) -> PayslipSendDirectState {
-        let (rows, _) = Self.rows(workplace, year: year, month: month, context: context)
-        let payDay = payDayKey(workplace, year: year, month: month, context: context)
+    static func sendState(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) throws -> PayslipSendDirectState {
+        let (rows, _) = try Self.rows(workplace, year: year, month: month, context: context)
+        let payDay = try payDayKey(workplace, year: year, month: month, context: context)
         return PayslipSendDirectState(
             monthText: "\(year)년 \(month)월분 \u{00B7} 지급일 \(monthDayText(payDay))",
             recipients: rows.map {
@@ -313,9 +395,9 @@ enum SoloPayroll {
     }
 
     /// 지급일 — 확정한 달은 확정할 때 저장한 날, 아니면(예전 명세서 포함) 지금 급여일 설정
-    static func payDayKey(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) -> Int {
-        let saved = closedMonth(workplace, year: year, month: month, context: context)?.payslips?
-            .map(\.payDayKey).first { $0 != 0 }
+    static func payDayKey(_ workplace: Workplace, year: Int, month: Int, context: ModelContext) throws -> Int {
+        let found = try SwiftDataPayrollRepository(context: context).findMonth(of: workplace, year: year, month: month)
+        let saved = found?.isClosed == true ? found?.payslips?.map(\.payDayKey).first { $0 != 0 } : nil
         return saved ?? workplace.payDayKey(year: year, month: month)
     }
 
