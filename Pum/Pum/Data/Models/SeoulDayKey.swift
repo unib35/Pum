@@ -3,7 +3,7 @@ import Foundation
 
 /// 날짜 키(yyyyMMdd 정수) 도우미. 모든 계산은 Asia/Seoul 그레고리력 기준.
 /// 요일 번호는 ISO 방식: 1 = 월요일 … 7 = 일요일.
-enum SeoulDayKey {
+nonisolated enum SeoulDayKey {
     static let timeZone = TimeZone(identifier: "Asia/Seoul")!
 
     static var calendar: Calendar {

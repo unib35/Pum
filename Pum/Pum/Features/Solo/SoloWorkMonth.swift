@@ -90,7 +90,7 @@ enum SoloWorkMonth {
         let photos = employee.contractPhotos?.count ?? 0
         return AppLessStaffState(
             name: employee.name,
-            summaryText: terms.map(summary) ?? "",
+            summaryText: terms.map { summary($0) } ?? "",
             sectionTitle: "\(month)월 근무",
             days: days.map { row($0, employee: employee, today: today) },
             contractText: photos > 0 ? "종이 계약서 · 사진 \(photos)장" : "사진 없음",
