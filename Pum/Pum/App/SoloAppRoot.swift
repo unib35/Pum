@@ -21,10 +21,12 @@ struct SoloAppRoot: View {
     private func createWorkplace(_ state: WorkplaceCreateState) -> Bool {
         let repository = SwiftDataWorkplaceRepository(context: context)
         do {
-            let workplace = try repository.create(
-                name: state.trimmedName, isFiveOrMore: state.isFiveOrMore,
-                deduction: state.withholds3_3 ? .business3_3 : .none, payday: state.payday)
-            try repository.update(workplace) { $0.colorIndex = state.markColorIndex }
+            try repository.inTransaction { // 색까지 저장되거나 사업장이 남지 않는다(#524)
+                let workplace = try repository.create(
+                    name: state.trimmedName, isFiveOrMore: state.isFiveOrMore,
+                    deduction: state.withholds3_3 ? .business3_3 : .none, payday: state.payday)
+                try repository.update(workplace) { $0.colorIndex = state.markColorIndex }
+            }
             return true
         } catch {
             return false
