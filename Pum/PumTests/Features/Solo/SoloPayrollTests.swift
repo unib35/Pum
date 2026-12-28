@@ -24,7 +24,7 @@ struct SoloPayrollTests {
         #expect(open.canConfirm)
         #expect(open.employees.first?.statusText == "마감 전")
         #expect(open.employees.first?.wageKindText == "시급")
-        #expect(open.payDayText == "10월 10일")
+        #expect(open.payDayText == "10월 8일") // 10일 토요일 · 9일 한글날
         let openSlip = try #require(try SoloPayroll.payslip(workplace, employeeID: "\(employee.persistentModelID)",
                                                         year: 2026, month: 9, context: store.context))
         #expect(openSlip.statusText == "마감 전")
@@ -39,7 +39,7 @@ struct SoloPayrollTests {
         let slip = try #require(try SoloPayroll.payslip(workplace, employeeID: "\(employee.persistentModelID)",
                                                     year: 2026, month: 9, context: store.context))
         #expect(slip.statusText == "확정")
-        #expect(slip.payDateText == "2026.10.10")
+        #expect(slip.payDateText == "2026.10.08")
         #expect(slip.workSummary == "22일 · 176h")
         #expect(slip.netPay == closed.totalAmount)
     }

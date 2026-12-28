@@ -52,10 +52,11 @@ final class Workplace {
 
     static func clampedPayday(_ value: Int) -> Int { min(max(value, 1), 31) }
 
-    /// 그 달 급여를 주는 날 — 다음 달 급여일(그 달 말일을 넘지 않게)
+    /// 그 달 급여를 주는 날 — 다음 달 급여일(그 달 말일을 넘지 않게), 주말 · 공휴일이면 앞 영업일(DEC-039)
     func payDayKey(year: Int, month: Int) -> Int {
         let next = month == 12 ? (year + 1, 1) : (year, month + 1)
-        return SeoulDayKey.make(year: next.0, month: next.1,
-                                day: min(payday, SeoulDayKey.daysInMonth(year: next.0, month: next.1)))
+        let scheduled = SeoulDayKey.make(year: next.0, month: next.1,
+                                         day: min(payday, SeoulDayKey.daysInMonth(year: next.0, month: next.1)))
+        return KoreanHolidays.businessDay(onOrBefore: scheduled)
     }
 }
