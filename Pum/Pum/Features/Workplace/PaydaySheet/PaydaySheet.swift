@@ -5,7 +5,6 @@ struct PaydaySheet: View {
     @State private var state: PaydaySheetState
     var onCancel: () -> Void
     var onConfirm: (Int) -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(payday: Int, onCancel: @escaping () -> Void = {}, onConfirm: @escaping (Int) -> Void = { _ in }) {
         _state = State(initialValue: PaydaySheetState(payday: payday))
@@ -20,7 +19,7 @@ struct PaydaySheet: View {
             Text(PaydaySheetState.note).pumText(.caption).foregroundStyle(PumColor.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, PumTokens.Space.s2)
-            buttons
+            PumSheetActions(onCancel: onCancel) { onConfirm(state.payday) }
         }
         .padding(.horizontal, PumTokens.Size.screenPad)
         .padding(.bottom, PumTokens.Space.s16)
@@ -83,35 +82,6 @@ struct PaydaySheet: View {
     /// 원문 줄 아래 1px — 카드 끝까지
     private var divider: some View {
         Rectangle().fill(PumColor.borderHairline).frame(height: 1)
-    }
-
-    // MARK: 취소 · 확인 (원문 1 : 2, 사이 10)
-
-    @ViewBuilder private var buttons: some View {
-        if typeSize.isAccessibilitySize {
-            VStack(spacing: PumTokens.Space.s8) {
-                confirmButton
-                cancelButton
-            }
-        } else {
-            GeometryReader { geo in
-                let gap = PumTokens.Space.s10
-                let unit = (geo.size.width - gap) / 3
-                HStack(spacing: gap) {
-                    cancelButton.frame(width: unit)
-                    confirmButton.frame(width: unit * 2)
-                }
-            }
-            .frame(height: PumTokens.Size.buttonH)
-        }
-    }
-
-    private var cancelButton: some View {
-        PumButton(title: "취소", kind: .outlineLight, action: onCancel)
-    }
-
-    private var confirmButton: some View {
-        PumButton(title: "확인", kind: .primary) { onConfirm(state.payday) }
     }
 }
 

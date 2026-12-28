@@ -87,7 +87,7 @@ struct SoloRegisterBasicScreen: View {
 struct SoloRegisterTermsScreen: View {
     let router: AppRouter
     @Environment(SoloRegisterFlow.self) private var flow
-    @State private var editingHours = false
+    @State private var editingSchedule = false
 
     var body: some View {
         let year = MinimumWage.year(hireDayKey: flow.hireDayKey, today: SeoulDayKey.from(.now))
@@ -102,7 +102,10 @@ struct SoloRegisterTermsScreen: View {
                 paydayText: "", deductionText: "", accountValueText: "",
                 isSolo: true, isMonthly: flow.isMonthly),
             onBack: router.back,
-            onEditHours: { editingHours = true },
+            onEditHours: { weekdays in
+                flow.weekdays = weekdays
+                editingSchedule = true
+            },
             onNext: { value, done in
                 flow.amount = value.hourlyWage
                 flow.weekdays = Set(value.weekdays)
@@ -110,10 +113,12 @@ struct SoloRegisterTermsScreen: View {
                 done()
                 router.navigate(.solo(.registerContract))
             })
-        .pumTimeRangeSheet(
-            isPresented: $editingHours,
-            value: Binding(get: { flow.hours }, set: { flow.hours = $0 }),
-            options: PumTimeRangeOptions(showsDate: false, showsRepeat: false, showsEndDate: false))
+        .pumBottomSheet(isPresented: $editingSchedule) { // 27h(DEC-038)
+            WorkScheduleSheet(name: flow.name, schedule: flow.schedule, onCancel: { editingSchedule = false }, onConfirm: { schedule in
+                flow.schedule = schedule
+                editingSchedule = false
+            })
+        }
     }
 }
 
