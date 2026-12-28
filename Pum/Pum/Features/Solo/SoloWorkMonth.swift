@@ -94,7 +94,23 @@ enum SoloWorkMonth {
             sectionTitle: "\(month)월 근무",
             days: days.map { row($0, employee: employee, today: today) },
             contractText: photos > 0 ? "종이 계약서 · 사진 \(photos)장" : "사진 없음",
-            isSolo: true)
+            isSolo: true,
+            scheduleText: scheduleText(employee, today: today))
+    }
+
+    /// 다음 달부터(그 뒤 입사면 입사일부터) 적용되는 요일 · 시간. 그 전에 퇴사하면 nil
+    static func nextSchedule(_ employee: Employee, today: Int) -> WorkSchedule? {
+        let start = ChangeWorkScheduleUseCase.startDay(today: today)
+        return ChangeWorkScheduleUseCase.upcomingTerms(of: employee, from: start).first.map { WorkSchedule($0.terms) }
+    }
+
+    /// 「월–금 09–18 · 휴게 1시간」, 다음 달부터 바뀌면 「11월 1일부터 …」
+    static func scheduleText(_ employee: Employee, today: Int) -> String? {
+        guard let next = nextSchedule(employee, today: today) else { return nil }
+        let text = "\(SoloFormat.weekdays(next.weekdays)) \(SoloFormat.hours(start: next.startMinute, end: next.endMinute))"
+            + " · 휴게 \(DayFixState.breakText(next.breakMinutes))"
+        guard let current = employee.terms(on: today), WorkSchedule(current) != next else { return text }
+        return "\(SeoulDayKey.month(ChangeWorkScheduleUseCase.startDay(today: today)))월 1일부터 \(text)"
     }
 
     /// 「월–금 09–18 · 10,320원」

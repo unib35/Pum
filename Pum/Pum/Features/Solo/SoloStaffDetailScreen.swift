@@ -16,6 +16,8 @@ struct SoloStaffDetailScreen: View {
     @State private var pickingOtherDay = false
     @State private var otherDayKey = SeoulDayKey.from(.now)
     @State private var showingPhotos = false
+    @State private var editingSchedule = false
+    @State private var failed = false
 
     private var today: Int { SeoulDayKey.from(.now) }
     private var shownMonth: Int { focusDayKey ?? monthKey ?? today }
@@ -30,6 +32,7 @@ struct SoloStaffDetailScreen: View {
                 onEditDay: { id in
                     if let key = SoloWorkMonth.dayKey(id) { sheet = SoloWorkMonth.sheetState(employee, dayKey: key) }
                 },
+                onEditSchedule: { editingSchedule = true },
                 onFixOtherDay: {
                     otherDayKey = SoloWorkMonth.clampedDay(otherDayKey, for: employee)
                     pickingOtherDay = true
@@ -54,6 +57,13 @@ struct SoloStaffDetailScreen: View {
             .onChange(of: pickingOtherDay) { _, open in
                 if !open { requestedDayID = SoloWorkMonth.dayID(otherDayKey) }
             }
+            .pumBottomSheet(isPresented: $editingSchedule) { // 27h(DEC-038)
+                if let schedule = SoloWorkMonth.nextSchedule(employee, today: today) {
+                    WorkScheduleSheet(name: employee.name, schedule: schedule, note: WorkScheduleSheetState.nextMonthNote,
+                                      onCancel: { editingSchedule = false }, onConfirm: { save($0, employee: employee) })
+                }
+            }
+            .alert("저장하지 못했어요", isPresented: $failed) { Button("확인", role: .cancel) {} }
             .fullScreenCover(isPresented: $showingPhotos) {
                 SoloContractPhotos(photos: (employee.contractPhotos ?? []).sorted { $0.createdAt < $1.createdAt })
             }
@@ -63,6 +73,18 @@ struct SoloStaffDetailScreen: View {
     private func fillShownMonth(_ employee: Employee) {
         let repository = SwiftDataWorkDayRepository(context: context)
         _ = try? repository.fillScheduled(for: employee, year: SeoulDayKey.year(shownMonth), month: SeoulDayKey.month(shownMonth))
+    }
+
+    private func save(_ schedule: WorkSchedule, employee: Employee) {
+        let useCase = ChangeWorkScheduleUseCase(employees: SwiftDataEmployeeRepository(context: context),
+                                                workDays: SwiftDataWorkDayRepository(context: context))
+        do {
+            try useCase.execute(schedule, for: employee)
+            fillShownMonth(employee)
+            editingSchedule = false
+        } catch {
+            failed = true
+        }
     }
 
     private func save(_ input: DayFixInput, employee: Employee) -> Bool {

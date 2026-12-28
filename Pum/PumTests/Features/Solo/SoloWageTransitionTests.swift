@@ -111,6 +111,20 @@ struct WageYearTransitionUseCaseTests {
         #expect(try plan(store, workplace).below.isEmpty)
     }
 
+    /// 2월부터 요일을 바꿔 둔 뒤 새 시급을 저장해도 2월에 옛 시급으로 돌아가지 않는다(#530)
+    @Test func 미리_바꿔_둔_근무_시간에도_새_시급이_이어진다() throws {
+        let store = try DataTestStore()
+        let (workplace, employee) = try store.makeEmployee()
+        try ChangeWorkScheduleUseCase(employees: store.employees, workDays: store.workDays, today: { 20270110 })
+            .execute(WorkSchedule(weekdays: [1, 3], startMinute: 600, endMinute: 900, breakMinutes: 0), for: employee)
+        try useCase(store, now: .now).apply(workplace, amounts: [id(employee): 10_700], year: 2027)
+
+        #expect(employee.terms(on: 20270115)?.amount == 10_700)
+        #expect(employee.terms(on: 20270115)?.workWeekdays == [1, 2, 3, 4, 5])
+        #expect(employee.terms(on: 20270201)?.amount == 10_700)
+        #expect(employee.terms(on: 20270201)?.workWeekdays == [1, 3])
+    }
+
     @Test func 일월_일일_뒤_입사는_입사일부터() throws {
         let store = try DataTestStore()
         let (workplace, employee) = try store.makeEmployee(hireDayKey: 20270201)
