@@ -1,6 +1,5 @@
 import SwiftData
 import SwiftUI
-import UIKit
 
 /// 20e · 20f — 직원 한 명의 한 달 근무(기본 이번 달). 열 때 근로조건대로 이번 달을 채우고, 날짜를 눌러 고친다.
 struct SoloStaffDetailScreen: View {
@@ -100,30 +99,6 @@ struct SoloStaffDetailScreen: View {
         }
         let useCase = WorkDayFixUseCase(workDays: SwiftDataWorkDayRepository(context: context))
         return (try? useCase.execute(kind, reason: input.reason, for: employee, on: key)) != nil
-    }
-}
-
-/// 계약서 사진 보기 — 디자인 없음, 시스템 넘겨 보기
-private struct SoloContractPhotos: View {
-    let photos: [ContractPhoto]
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        TabView {
-            ForEach(photos) { photo in
-                if let image = UIImage(data: photo.imageData ?? Data()) {
-                    Image(uiImage: image).resizable().scaledToFit()
-                        .accessibilityLabel(Text("계약서 사진"))
-                }
-            }
-        }
-        .tabViewStyle(.page)
-        .background(PumColor.surfaceInverse)
-        .overlay(alignment: .topTrailing) {
-            PumIconButton(systemImage: "xmark", label: "닫기") { dismiss() }
-                .foregroundStyle(.white)
-                .padding(PumTokens.Space.s8)
-        }
     }
 }
 
