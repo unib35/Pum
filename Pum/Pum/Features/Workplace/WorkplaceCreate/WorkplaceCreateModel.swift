@@ -49,7 +49,7 @@ struct WorkplaceCreateState: Equatable {
 
     /// 대표 글자 = 이름 첫 글자(비면 빈 네모)
     var markText: String { Self.trimmed(name).first.map(String.init) ?? "" }
-    var paydayText: String { "매월 \(payday)일" }
+    var paydayText: String { PaydaySheetState.text(payday) }
     var radiusText: String? { radiusMeters.map { "위치 출근 반경 \($0)m" } }
     var hasBusinessNumber: Bool { !Self.trimmed(businessNumber).isEmpty }
 

@@ -31,7 +31,7 @@ struct PayslipDocumentTests {
 
         let state = try SoloPayroll.sendState(workplace, year: 2026, month: 9, context: store.context)
         #expect(state.isSolo)
-        #expect(state.monthText == "2026년 9월분 · 지급일 10월 10일")
+        #expect(state.monthText == "2026년 9월분 · 지급일 10월 8일")
         #expect(state.pdfRecipients.count == 1)
         #expect(state.recipients.first?.methodText == "PDF")
         #expect(try SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context).showsSendButton)

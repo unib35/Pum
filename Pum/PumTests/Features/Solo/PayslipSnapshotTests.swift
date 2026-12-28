@@ -6,7 +6,7 @@ import Testing
 
 @MainActor
 struct PayslipSnapshotTests {
-    // makeEmployee: 사업장 「품카페」, 급여일 10일
+    // makeEmployee: 사업장 「품카페」, 급여일 10일 — 9월분은 10월 8일(10일 토요일 · 9일 한글날)
     private func closedSeptemberThenRenamed() throws -> (DataTestStore, Workplace, Employee) {
         let store = try DataTestStore()
         let (workplace, employee) = try store.makeEmployee()
@@ -23,7 +23,7 @@ struct PayslipSnapshotTests {
         let month = try #require(try store.payroll.findMonth(of: workplace, year: 2026, month: 9))
         let slip = try #require(try store.payroll.payslips(in: month).first)
         #expect(slip.workplaceName == "품카페")
-        #expect(slip.payDayKey == 20261010)
+        #expect(slip.payDayKey == 20261008)
     }
 
     @Test func 설정을_바꿔도_확정_명세서는_그때_값() throws {
@@ -31,10 +31,10 @@ struct PayslipSnapshotTests {
         let slip = try #require(try SoloPayroll.payslipWithTrace(workplace, employeeID: "\(employee.persistentModelID)",
                                                              year: 2026, month: 9, context: store.context))
         #expect(slip.record.workplaceName == "품카페")
-        #expect(slip.record.payDateText == "2026.10.10")
-        #expect(try SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context).payDayText == "10월 10일")
+        #expect(slip.record.payDateText == "2026.10.08")
+        #expect(try SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context).payDayText == "10월 8일")
         #expect(try SoloPayroll.sendState(workplace, year: 2026, month: 9, context: store.context).monthText
-                == "2026년 9월분 · 지급일 10월 10일")
+                == "2026년 9월분 · 지급일 10월 8일")
     }
 
     @Test func 마감_전_달은_지금_설정을_따른다() throws {
@@ -55,14 +55,14 @@ struct PayslipSnapshotTests {
         let slip = try #require(try SoloPayroll.payslipWithTrace(workplace, employeeID: "\(employee.persistentModelID)",
                                                              year: 2026, month: 9, context: store.context))
         #expect(slip.record.workplaceName == "품베이커리")
-        #expect(slip.record.payDateText == "2026.10.25")
+        #expect(slip.record.payDateText == "2026.10.23") // 25일 일요일
     }
 
     @Test func 지급일은_다음_달_그_날_말일을_넘지_않는다() throws {
         let store = try DataTestStore()
         let (workplace, _) = try store.makeEmployee()
         try store.workplaces.update(workplace) { $0.payday = 31 }
-        #expect(workplace.payDayKey(year: 2026, month: 1) == 20260228)
-        #expect(workplace.payDayKey(year: 2026, month: 12) == 20270131)
+        #expect(workplace.payDayKey(year: 2026, month: 3) == 20260430)
+        #expect(workplace.payDayKey(year: 2026, month: 11) == 20261231)
     }
 }

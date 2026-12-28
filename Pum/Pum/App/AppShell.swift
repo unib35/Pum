@@ -5,6 +5,7 @@ struct AppShell: View {
     @State private var router: AppRouter
     @State private var registerFlow = SoloRegisterFlow()
     @State private var payrollMonth = SoloPayrollMonth()
+    @State private var isSheetOpen = false
     /// 개발용 시작 화면으로 돌아가기. 없으면(출시 앱) × 버튼도 없다.
     let onExit: (() -> Void)?
 
@@ -16,7 +17,8 @@ struct AppShell: View {
     var body: some View {
         NavigationStack(path: $router.path) {
             router.root.view(router)
-                .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
+                .onPreferenceChange(PumBottomSheetOpenKey.self) { isSheetOpen = $0 }
+                .safeAreaInset(edge: .bottom, spacing: 0) { if !isSheetOpen { tabBar } } // 시트가 열리면 화면 끝까지 덮는다
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: AppRoute.self) { route in
                     route.view(router).toolbar(.hidden, for: .navigationBar)

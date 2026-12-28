@@ -1,11 +1,14 @@
 // UI-IOS-2i · REQ-010 — 사업장 만들기: 사장님 첫 설정(1 / 3). 탭 바 없음.
-// 대표 글자·색 · 업종 · 주소(반경) · 사업자등록번호 · 급여일을 고르는 시트는 디자인 없음 — 누름 클로저만(만들지 않음).
+// 대표 글자·색 · 업종 · 주소(반경) · 사업자등록번호를 고르는 시트는 디자인 없음 — 누름 클로저만(만들지 않음).
+// 급여일은 MVP에서 24g 시트(DEC-039).
 // 비활성 「다음」의 이유 문구는 디자인 없음(충돌 #30과 같은 처리: 회색 비활성만).
 // MVP(DEC-033, state.isSolo): 단계 · 초대 안내 · 업종 · 주소 · 사업자번호 · 출퇴근 방식을 숨기고 5인 이상 · 공제 줄을 더한다.
 import SwiftUI
 
 struct WorkplaceCreateView: View {
     @State private var state: WorkplaceCreateState
+    @State private var pickingPayday = false
+    @FocusState private var nameFocused: Bool
     var onBack: () -> Void
     var onPickMark: () -> Void
     var onPickCategory: () -> Void
@@ -65,6 +68,12 @@ struct WorkplaceCreateView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(PumColor.bgApp)
         .safeAreaInset(edge: .bottom, spacing: 0) { actions }
+        .pumBottomSheet(isPresented: $pickingPayday) { // 24g(DEC-039)
+            PaydaySheet(payday: state.payday, onCancel: { pickingPayday = false }, onConfirm: { day in
+                state.payday = day
+                pickingPayday = false
+            })
+        }
     }
 
     private var heading: some View {
@@ -126,7 +135,7 @@ struct WorkplaceCreateView: View {
     private var settingCard: some View {
         PumCard {
             if state.isSolo {
-                paydayMenuRow
+                valueRow("기본 급여일", state.paydayText, action: pickPayday)
                 divider
                 row { choiceRow("5인 이상 사업장", options: ["아니요", "예"], selected: state.isFiveOrMore ? 1 : 0) { state.isFiveOrMore = $0 == 1 } }
                 divider
@@ -137,22 +146,6 @@ struct WorkplaceCreateView: View {
                 row { methodRow }
             }
         }
-    }
-
-    /// 급여일 고르기 시트는 디자인 없음 — 20f 휴게처럼 시스템 메뉴
-    private var paydayMenuRow: some View {
-        Menu {
-            Picker("기본 급여일", selection: Binding(get: { state.payday }, set: { state.payday = $0 })) {
-                ForEach(1...31, id: \.self) { Text("매월 \($0)일").tag($0) }
-            }
-        } label: {
-            row {
-                keyValue { keyText("기본 급여일") } value: { valueText(state.paydayText) }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("기본 급여일, \(state.paydayText)"))
     }
 
     private func choiceRow(_ key: String, options: [String], selected: Int, onSelect: @escaping (Int) -> Void) -> some View {
@@ -203,6 +196,7 @@ struct WorkplaceCreateView: View {
                 .foregroundStyle(PumColor.textPrimary)
                 .multilineTextAlignment(.trailing)
                 .submitLabel(.done)
+                .focused($nameFocused)
                 .accessibilityLabel(Text("사업장 이름"))
         }
     }
@@ -305,6 +299,12 @@ struct WorkplaceCreateView: View {
         } else {
             onPickMark()
         }
+    }
+
+    /// 키보드가 시트를 가리지 않게 먼저 내린다
+    private func pickPayday() {
+        nameFocused = false
+        pickingPayday = true
     }
 
     /// 연속으로 눌러도 한 번만 보낸다
