@@ -126,8 +126,7 @@ struct SoloPayslipScreen: View {
             switch loaded(workplace) {
             case .success(let record?):
                 PayslipView(record: record, onBack: router.back, onShare: { share(workplace) })
-                    .sheet(item: $sharing) { SoloShareSheet(items: [$0.url]) }
-                    .soloShareFailedAlert($shareFailed)
+                    .modifier(PayslipShare(file: $sharing, failed: $shareFailed))
             case .success(nil):
                 SoloPayrollUnavailable(title: SoloRoute.payslip(employeeID).title, onBack: router.back)
             case .failure:
@@ -166,8 +165,7 @@ struct SoloPayslipSendScreen: View {
         if let workplace = workplaces.first {
             if let state = state(workplace) {
                 PayslipSendDirectView(state: state, onBack: router.back, onSharePDF: { share(workplace, employeeID: $0) })
-                    .sheet(item: $sharing) { SoloShareSheet(items: [$0.url]) }
-                    .soloShareFailedAlert($shareFailed)
+                    .modifier(PayslipShare(file: $sharing, failed: $shareFailed))
             } else {
                 SoloPayrollUnavailable(title: SoloRoute.payslipSend.title, onBack: router.back) { attempt += 1 }
             }
@@ -209,13 +207,33 @@ struct SoloPayrollUnavailable: View {
     }
 }
 
-private extension View {
-    func soloShareFailedAlert(_ isPresented: Binding<Bool>) -> some View {
-        alert(PumStateCopy.readFailed.title, isPresented: isPresented) {
-            Button("확인", role: .cancel) {}
-        } message: {
-            Text(PumStateCopy.readFailed.reason)
-        }
+/// 명세서 PDF 공유 시트 — 닫히면 임시 파일을 지우고, 만들기 · 공유에 실패했을 때만 알린다(취소는 조용히)
+private struct PayslipShare: ViewModifier {
+    @Binding var file: SharedFile?
+    @Binding var failed: Bool
+    @State private var shareFailed = false
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $file, onDismiss: reportFailure) { shared in
+                SoloShareSheet(file: shared) { didFail in
+                    shareFailed = didFail
+                    file = nil
+                }
+            }
+            .onChange(of: file?.url) { closed, _ in
+                if let closed { PayslipDocument.removeFile(closed) }
+            }
+            .alert(PumStateCopy.readFailed.title, isPresented: $failed) {
+                Button("확인", role: .cancel) {}
+            } message: {
+                Text(PumStateCopy.readFailed.reason)
+            }
+    }
+
+    private func reportFailure() {
+        failed = shareFailed
+        shareFailed = false
     }
 }
 

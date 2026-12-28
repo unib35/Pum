@@ -22,12 +22,40 @@ enum PayslipDocument {
         }
     }
 
-    /// 임시 폴더에 「2026년 9월 급여명세서 김민지.pdf」로 저장하고 주소를 돌려준다.
-    static func makeFile(_ record: PayslipRecord, traceLines: [String]) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(record.monthTitle) 급여명세서 \(record.employeeName).pdf")
+    /// 「2026년 9월 급여명세서 김민지.pdf」로 저장하고 주소를 돌려준다. 파일마다 폴더가 달라 이름이 같아도 섞이지 않는다.
+    /// 급여가 든 파일이라 공유가 끝나면 `removeFile`로 지운다.
+    static func makeFile(_ record: PayslipRecord, traceLines: [String],
+                         in root: URL = FileManager.default.temporaryDirectory) throws -> URL {
+        let data = try makeData(record, traceLines: traceLines)
+        let folder = root.appendingPathComponent("payslip-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(fileName(record))
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen])
+        } catch {
+            removeFile(url)
+            throw error
+        }
+        return url
+    }
+
+    static func removeFile(_ url: URL) {
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) // 못 지워도 임시 폴더라 시스템이 비운다
+    }
+
+    /// 파일 이름에 쓸 수 없는 글자는 「-」로 바꾸고, 너무 긴 이름은 줄인다
+    static func fileName(_ record: PayslipRecord) -> String {
+        let name = record.employeeName
+            .components(separatedBy: CharacterSet(charactersIn: "/:\\").union(.newlines).union(.controlCharacters))
+            .joined(separator: "-")
+            .prefix(40)
+        return "\(record.monthTitle) 급여명세서 \(name).pdf"
+    }
+
+    private static func makeData(_ record: PayslipRecord, traceLines: [String]) throws -> Data {
+        let data = NSMutableData()
         var box = CGRect(origin: .zero, size: pageSize)
-        guard let consumer = CGDataConsumer(url: url as CFURL),
+        guard let consumer = CGDataConsumer(data: data),
               let pdf = CGContext(consumer: consumer, mediaBox: &box, nil) else { throw CocoaError(.fileWriteUnknown) }
         for page in pages(blocks(record, traceLines: traceLines)) {
             ImageRenderer(content: PayslipPage(blocks: page, margin: margin)).render { _, draw in
@@ -37,7 +65,7 @@ enum PayslipDocument {
             }
         }
         pdf.closePDF()
-        return url
+        return data as Data
     }
 
     // MARK: 장 나누기
@@ -141,10 +169,18 @@ private struct PayslipPage: View {
 
 /// 시스템 공유 시트(파일 앱 저장 · 카카오톡 · 메일 · 인쇄)
 struct SoloShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
+    let file: SharedFile
+    /// 공유 · 취소 · 실패로 끝나면 한 번. 취소는 실패가 아니다
+    let onFinish: (_ failed: Bool) -> Void
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
+        controller.completionWithItemsHandler = { activity, completed, _, error in
+            // 메일 등 고른 앱에서만 취소하면 시트는 남아 있다
+            guard completed || activity == nil || error != nil else { return }
+            onFinish(error != nil)
+        }
+        return controller
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
