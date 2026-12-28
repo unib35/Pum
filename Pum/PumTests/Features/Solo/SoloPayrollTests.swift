@@ -68,4 +68,22 @@ struct SoloPayrollTests {
         #expect(done.canClose)
         #expect(done.checked.map(\.subtitle) == ["예정대로 21일 · 고친 날 1일"])
     }
+
+    /// #517
+    @Test func 화면의_확정_버튼도_같은_기준으로_꺼진다() throws {
+        let store = try DataTestStore()
+        let workplace = try store.workplaces.create(name: "품카페", isFiveOrMore: false, deduction: .none, payday: 10)
+        let empty = SoloPayroll.record(workplace, year: 2026, month: 9, context: store.context)
+        #expect(!empty.canConfirm)
+        #expect(empty.confirmTitle == "급여 확정하기") // 「미처리 0건 남음」이라고 하지 않는다
+        let closing = SoloPayroll.closingState(workplace, year: 2026, month: 9, confirmed: [])
+        #expect(!closing.canClose)
+        #expect(closing.closeTitle == "9월 근무 마감")
+        #expect(closing.closeHint == nil)
+
+        let (cafe, _) = try store.makeEmployee(hireDayKey: 20261001)
+        #expect(!SoloPayroll.closingState(cafe, year: 2026, month: 9, confirmed: []).canClose)
+        #expect(SoloPayroll.closingState(cafe, year: 2026, month: 10, confirmed: []).canClose)
+        #expect(SoloPayroll.record(cafe, year: 2026, month: 10, context: store.context).canConfirm)
+    }
 }

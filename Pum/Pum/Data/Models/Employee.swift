@@ -47,6 +47,12 @@ final class Employee {
         dayKey >= hireDayKey && (leaveDayKey.map { dayKey <= $0 } ?? true)
     }
 
+    /// 그 달에 하루라도 재직했는지 — 급여 대상
+    func isEmployed(year: Int, month: Int) -> Bool {
+        let days = SeoulDayKey.monthRange(year: year, month: month)
+        return hireDayKey <= days.upperBound && (leaveDayKey ?? .max) >= days.lowerBound
+    }
+
     /// 그 날짜가 든 달을 근무 마감했는지
     func isPayrollClosed(on dayKey: Int) -> Bool {
         workplace?.isPayrollClosed(year: SeoulDayKey.year(dayKey), month: SeoulDayKey.month(dayKey)) ?? false
