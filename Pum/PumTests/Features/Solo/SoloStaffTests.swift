@@ -153,7 +153,7 @@ struct SoloRegisterFlowTests {
         }
         flow.reset()
         open.yield()
-        await flow.photosLoaded()
+        #expect(await flow.photosLoaded())
         #expect(flow.photos.isEmpty)
     }
 
@@ -161,7 +161,40 @@ struct SoloRegisterFlowTests {
         let flow = SoloRegisterFlow()
         flow.loadPhotos { [Data([1]), Data([2])] }
         flow.loadPhotos { [Data([3])] }
-        await flow.photosLoaded()
+        #expect(await flow.photosLoaded())
         #expect(flow.photos.map(\.data) == [Data([1]), Data([2]), Data([3])])
+    }
+
+    // MARK: 사진 일부 실패 · 기다리는 중 그만두기(#526)
+
+    @Test func 못_불러온_사진이_있으면_확인할_때까지_등록하지_않는다() async {
+        let flow = SoloRegisterFlow()
+        flow.loadPhotos { [Data([1]), nil, Data([3])] }
+        #expect(await !flow.photosLoaded())
+        #expect(flow.photoLoadFailed)
+        #expect(flow.photos.map(\.data) == [Data([1]), Data([3])]) // 불러온 사진은 남긴다
+
+        flow.photoLoadFailed = false // 알림을 확인했다
+        #expect(await flow.photosLoaded())
+    }
+
+    @Test(arguments: [true, false]) func 사진을_기다리는_동안_그만두면_등록하지_않는다(goesBack: Bool) async {
+        let flow = SoloRegisterFlow()
+        flow.name = "김하나"
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        flow.loadPhotos {
+            for await _ in gate { break }
+            return [Data([1])]
+        }
+        let (pressed, press) = AsyncStream<Void>.makeStream()
+        let ready = Task { // 등록을 눌렀다
+            press.yield()
+            return await flow.photosLoaded()
+        }
+        for await _ in pressed { break }
+        if goesBack { ready.cancel() } else { flow.reset() } // 20d를 떠났다 · 새 등록을 시작했다
+        open.yield()
+        #expect(await !ready.value)
+        #expect(flow.photos.count == (goesBack ? 1 : 0)) // 뒤로만 갔으면 고른 사진은 남는다
     }
 }
