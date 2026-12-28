@@ -16,6 +16,8 @@ struct MonthlyPayrollUseCase {
         case noEmployees
         /// 직원은 있지만 그 달에 재직한 사람이 없다
         case noneEmployed
+        /// 이미 마감한 달 — 확정 명세서를 다시 만들지 않는다(#518)
+        case alreadyClosed
     }
 
     let employees: EmployeeRepository
@@ -55,6 +57,7 @@ struct MonthlyPayrollUseCase {
     /// 근무 마감: 계산 결과를 명세서로 저장하고 그 달을 닫는다. 모두 저장되거나 아무것도 남지 않는다(#501).
     /// 급여 대상이 없는 달은 닫지 않는다(#517). 재직자가 있으면 지급액이 0원이어도 닫을 수 있다.
     func close(_ workplace: Workplace, year: Int, month: Int) throws {
+        guard !workplace.isPayrollClosed(year: year, month: month) else { throw Failure.alreadyClosed }
         let everyone = try employees.list(in: workplace, includeLeft: true)
         guard !everyone.isEmpty else { throw Failure.noEmployees }
         guard everyone.contains(where: { $0.isEmployed(year: year, month: month) }) else { throw Failure.noneEmployed }

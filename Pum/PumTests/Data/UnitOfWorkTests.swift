@@ -100,7 +100,7 @@ struct UnitOfWorkTests {
         #expect(try store.payroll.findMonth(of: workplace, year: 2026, month: 9)?.isClosed != true)
     }
 
-    @Test func 다시_마감하다_실패하면_예전_명세서가_그대로_남는다() throws {
+    @Test func 다시_마감하면_거부하고_예전_명세서가_그대로_남는다() throws {
         let store = try DataTestStore()
         let (workplace, _) = try store.makeEmployee()
         try MonthlyPayrollUseCase(employees: store.employees, workDays: store.workDays, payroll: store.payroll)
@@ -108,9 +108,8 @@ struct UnitOfWorkTests {
         let payrollMonth = try #require(try store.payroll.findMonth(of: workplace, year: 2026, month: 9))
         let original = try #require(payrollMonth.payslips?.first).persistentModelID
 
-        #expect(throws: Boom.self) {
-            try MonthlyPayrollUseCase(employees: store.employees, workDays: store.workDays,
-                                      payroll: FailingClose(store.payroll))
+        #expect(throws: MonthlyPayrollUseCase.Failure.alreadyClosed) {
+            try MonthlyPayrollUseCase(employees: store.employees, workDays: store.workDays, payroll: store.payroll)
                 .close(workplace, year: 2026, month: 9)
         }
         #expect(try store.count(Payslip.self) == 1)

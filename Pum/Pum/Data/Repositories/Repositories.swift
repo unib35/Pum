@@ -87,13 +87,19 @@ struct PayslipDraft: Equatable {
     var workedMinutes: Int = 0
 }
 
+enum PayrollRepositoryError: Error, Equatable {
+    /// 마감한 달의 확정 명세서 · 마감 시각은 바꾸지 않는다(REQ-070, 정정은 #503)
+    case closedMonth
+}
+
 protocol PayrollRepository: TransactionalRepository {
     /// 그 달 급여(없으면 만든다).
     func month(of workplace: Workplace, year: Int, month: Int) throws -> PayrollMonth
     func findMonth(of workplace: Workplace, year: Int, month: Int) throws -> PayrollMonth?
-    /// 근무 마감.
+    /// 근무 마감. 이미 마감한 달이면 `PayrollRepositoryError.closedMonth`.
     func close(_ payrollMonth: PayrollMonth, at date: Date) throws
     /// 확정 명세서 스냅숏 저장(그때의 사업장 이름 · 지급일 포함). 같은 달 같은 직원 것이 있으면 바꾼다.
+    /// 이미 마감한 달이면 `PayrollRepositoryError.closedMonth`.
     @discardableResult
     func savePayslip(_ draft: PayslipDraft, for employee: Employee, in payrollMonth: PayrollMonth,
                      at date: Date) throws -> Payslip

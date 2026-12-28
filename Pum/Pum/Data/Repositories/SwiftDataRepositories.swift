@@ -273,6 +273,7 @@ final class SwiftDataPayrollRepository: PayrollRepository {
     }
 
     func close(_ payrollMonth: PayrollMonth, at date: Date) throws {
+        guard !payrollMonth.isClosed else { throw PayrollRepositoryError.closedMonth }
         payrollMonth.isClosed = true
         payrollMonth.closedAt = date
         try SwiftDataTransaction.save(context)
@@ -281,6 +282,7 @@ final class SwiftDataPayrollRepository: PayrollRepository {
     @discardableResult
     func savePayslip(_ draft: PayslipDraft, for employee: Employee, in payrollMonth: PayrollMonth,
                      at date: Date) throws -> Payslip {
+        guard !payrollMonth.isClosed else { throw PayrollRepositoryError.closedMonth }
         let employeeID = employee.persistentModelID
         for old in (payrollMonth.payslips ?? []) where old.employee?.persistentModelID == employeeID {
             context.delete(old)
