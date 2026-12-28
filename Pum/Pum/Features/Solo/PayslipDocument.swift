@@ -1,50 +1,103 @@
 import SwiftUI
 import UIKit
 
-/// 명세서 PDF(A4 한 장). 근로기준법 제48조 기재 항목: 이름 · 지급일 · 근무일수 · 근무시간 · 항목별 금액 · 공제 · 계산 방법(근거).
-/// 화면 디자인이 아니라 인쇄 문서라 시스템 글꼴 · 검정 글자로 그린다.
-struct PayslipDocument: View {
-    let record: PayslipRecord
-    let traceLines: [String]
-
+/// 명세서 PDF(A4). 근로기준법 제48조 기재 항목: 이름 · 지급일 · 근무일수 · 근무시간 · 항목별 금액 · 공제 · 계산 방법(근거).
+/// 화면 디자인이 아니라 인쇄 문서라 시스템 글꼴 · 검정 글자로 그린다. 한 장을 넘치면 묶음 단위로 다음 장에 이어 그린다(#522).
+@MainActor
+enum PayslipDocument {
     static let pageSize = CGSize(width: 595, height: 842)
+    private static let margin: CGFloat = 40
+    private nonisolated static let blockSpacing: CGFloat = 14
+    private static let traceSpacing: CGFloat = 3
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("급여명세서").font(.system(size: 22, weight: .bold))
-            Group {
-                row("사업장", record.workplaceName)
-                row("성명", record.employeeName)
-                row("대상 기간", record.monthTitle)
-                row("지급일", record.payDateText)
-                row("근무", record.workSummary)
-            }
-            Divider()
-            section("지급", record.earnings, total: ("지급 합계", record.grossTotal))
-            section("공제", record.deductions, total: ("공제 합계", record.deductionTotal))
-            Divider()
-            HStack {
-                Text("실지급액").font(.system(size: 15, weight: .bold))
-                Spacer()
-                Text(PumFormat.amount(record.netPay) + "원").font(.system(size: 17, weight: .bold))
-            }
-            if !traceLines.isEmpty {
-                Divider()
-                Text("계산 방법").font(.system(size: 12, weight: .semibold))
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(Array(traceLines.enumerated()), id: \.offset) { Text($0.element) }
-                }
-                .font(.system(size: 9))
-            }
-            Spacer(minLength: 0)
+    /// 장을 나눌 때 쪼개지 않는 한 묶음
+    struct Block {
+        let view: AnyView
+        /// 같은 장에서 앞 묶음과의 간격
+        let spacing: CGFloat
+
+        init(spacing: CGFloat = PayslipDocument.blockSpacing, @ViewBuilder _ content: () -> some View) {
+            self.view = AnyView(content())
+            self.spacing = spacing
         }
-        .foregroundStyle(.black)
-        .padding(40)
-        .frame(width: Self.pageSize.width, height: Self.pageSize.height, alignment: .topLeading)
-        .background(.white)
     }
 
-    private func row(_ key: String, _ value: String) -> some View {
+    /// 임시 폴더에 「2026년 9월 급여명세서 김민지.pdf」로 저장하고 주소를 돌려준다.
+    static func makeFile(_ record: PayslipRecord, traceLines: [String]) throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(record.monthTitle) 급여명세서 \(record.employeeName).pdf")
+        var box = CGRect(origin: .zero, size: pageSize)
+        guard let consumer = CGDataConsumer(url: url as CFURL),
+              let pdf = CGContext(consumer: consumer, mediaBox: &box, nil) else { throw CocoaError(.fileWriteUnknown) }
+        for page in pages(blocks(record, traceLines: traceLines)) {
+            ImageRenderer(content: PayslipPage(blocks: page, margin: margin)).render { _, draw in
+                pdf.beginPDFPage(nil)
+                draw(pdf)
+                pdf.endPDFPage()
+            }
+        }
+        pdf.closePDF()
+        return url
+    }
+
+    // MARK: 장 나누기
+
+    /// 높이를 재서 A4에 들어가는 만큼씩 묶는다
+    private static func pages(_ blocks: [Block]) -> [[Block]] {
+        let limit = pageSize.height - margin * 2
+        var pages: [[Block]] = [[]]
+        var used: CGFloat = 0
+        for block in blocks {
+            let height = height(of: block)
+            let needed = pages[pages.count - 1].isEmpty ? height : used + block.spacing + height
+            if needed > limit, !pages[pages.count - 1].isEmpty {
+                pages.append([block])
+                used = height
+            } else {
+                pages[pages.count - 1].append(block)
+                used = needed
+            }
+        }
+        return pages
+    }
+
+    private static func height(of block: Block) -> CGFloat {
+        var height: CGFloat = 0
+        ImageRenderer(content: block.view.frame(width: pageSize.width - margin * 2, alignment: .leading))
+            .render { size, _ in height = size.height }
+        return height
+    }
+
+    // MARK: 내용
+
+    private static func blocks(_ record: PayslipRecord, traceLines: [String]) -> [Block] {
+        let summary = [
+            Block { Text("급여명세서").font(.system(size: 22, weight: .bold)) },
+            Block { row("사업장", record.workplaceName) },
+            Block { row("성명", record.employeeName) },
+            Block { row("대상 기간", record.monthTitle) },
+            Block { row("지급일", record.payDateText) },
+            Block { row("근무", record.workSummary) },
+            Block { Divider() },
+            Block { section("지급", record.earnings, total: ("지급 합계", record.grossTotal)) },
+            Block { section("공제", record.deductions, total: ("공제 합계", record.deductionTotal)) },
+            Block { Divider() },
+            Block {
+                HStack {
+                    Text("실지급액").font(.system(size: 15, weight: .bold))
+                    Spacer()
+                    Text(PumFormat.amount(record.netPay) + "원").font(.system(size: 17, weight: .bold))
+                }
+            },
+        ]
+        guard !traceLines.isEmpty else { return summary }
+        let trace = traceLines.enumerated().map { index, line in
+            Block(spacing: index == 0 ? blockSpacing : traceSpacing) { Text(line).font(.system(size: 9)) }
+        }
+        return summary + [Block { Divider() }, Block { Text("계산 방법").font(.system(size: 12, weight: .semibold)) }] + trace
+    }
+
+    private static func row(_ key: String, _ value: String) -> some View {
         HStack {
             Text(key).foregroundStyle(.gray)
             Spacer()
@@ -53,7 +106,7 @@ struct PayslipDocument: View {
         .font(.system(size: 12))
     }
 
-    private func section(_ title: String, _ lines: [PayslipLine], total: (String, Int)) -> some View {
+    private static func section(_ title: String, _ lines: [PayslipLine], total: (String, Int)) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.system(size: 12, weight: .semibold))
             if lines.isEmpty { row("없음", "0원") }
@@ -65,23 +118,24 @@ struct PayslipDocument: View {
             }
         }
     }
+}
 
-    /// 임시 폴더에 「2026년 9월 급여명세서 김민지.pdf」로 저장하고 주소를 돌려준다.
-    @MainActor
-    static func makeFile(_ record: PayslipRecord, traceLines: [String]) throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(record.monthTitle) 급여명세서 \(record.employeeName).pdf")
-        let renderer = ImageRenderer(content: PayslipDocument(record: record, traceLines: traceLines))
-        var box = CGRect(origin: .zero, size: pageSize)
-        guard let consumer = CGDataConsumer(url: url as CFURL),
-              let pdf = CGContext(consumer: consumer, mediaBox: &box, nil) else { throw CocoaError(.fileWriteUnknown) }
-        renderer.render { _, draw in
-            pdf.beginPDFPage(nil)
-            draw(pdf)
-            pdf.endPDFPage()
+/// PDF 한 장
+private struct PayslipPage: View {
+    let blocks: [PayslipDocument.Block]
+    let margin: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                block.view.padding(.top, index == 0 ? 0 : block.spacing)
+            }
+            Spacer(minLength: 0)
         }
-        pdf.closePDF()
-        return url
+        .foregroundStyle(.black)
+        .padding(margin)
+        .frame(width: PayslipDocument.pageSize.width, height: PayslipDocument.pageSize.height, alignment: .topLeading)
+        .background(.white)
     }
 }
 
